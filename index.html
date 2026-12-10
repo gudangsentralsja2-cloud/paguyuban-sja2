@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102b46">
+<title>Paguyuban Teknik Bersatu SJA2</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--navy:#102b46;--navy2:#173e60;--blue:#256b9a;--sky:#eaf3f9;--bg:#f3f6f9;--ink:#1d2c3a;--muted:#6d7c89;--line:#dce5ec;--white:#fff;--green:#16835d;--red:#b83d3d;--shadow:0 8px 28px rgba(16,43,70,.08)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}.hidden{display:none!important}
+#loginView{min-height:100vh;display:grid;place-items:center;padding:22px;background:linear-gradient(135deg,#102b46,#1c5278)}.login-card{width:min(430px,100%);background:white;border-radius:20px;padding:30px;box-shadow:0 24px 70px #071a2c66}.brand-mark{width:54px;height:54px;border-radius:15px;background:var(--navy);color:white;display:grid;place-items:center;font-weight:800;font-size:18px;letter-spacing:1px}.login-card h1{font-size:21px;line-height:1.25;margin:18px 0 5px;color:var(--navy)}.sub{color:var(--muted);margin:0 0 24px}.field{display:flex;flex-direction:column;gap:6px;margin:0 0 14px}.field label{font-size:12px;font-weight:700;color:#425466}.field input,.field select,.field textarea,.toolbar input,.toolbar select{width:100%;border:1px solid var(--line);border-radius:9px;padding:10px 11px;background:#fff;color:var(--ink);outline:none}.field input:focus,.field select:focus,.field textarea:focus{border-color:#438bb8;box-shadow:0 0 0 3px #438bb81c}.field textarea{min-height:78px;resize:vertical}.btn{border:0;border-radius:9px;padding:10px 15px;font-weight:700;background:var(--navy);color:white}.btn:hover{filter:brightness(1.1)}.btn.secondary{background:#e8f0f6;color:var(--navy)}.btn.light{background:white;color:var(--navy);border:1px solid var(--line)}.btn.danger{background:#fff0f0;color:var(--red)}.btn.small{padding:6px 9px;font-size:12px}.login-card .btn{width:100%;padding:12px}.error{color:var(--red);font-size:12px;margin-top:10px;min-height:18px}
+#appView{min-height:100vh}.topbar{height:68px;background:var(--navy);color:white;display:flex;align-items:center;justify-content:space-between;padding:0 22px;position:sticky;top:0;z-index:20;box-shadow:0 3px 14px #071a2c22}.top-left{display:flex;align-items:center;gap:12px}.hamb{border:1px solid #ffffff44;background:#ffffff12;color:white;border-radius:9px;width:38px;height:38px;font-size:20px}.top-title{font-weight:800;letter-spacing:.2px}.top-title small{display:block;font-size:10px;font-weight:500;opacity:.72;letter-spacing:1.2px}.user-area{display:flex;align-items:center;gap:12px;font-size:12px}.shell{display:flex;min-height:calc(100vh - 68px)}.sidebar{width:250px;flex:0 0 250px;background:#fff;border-right:1px solid var(--line);padding:18px 12px;transition:margin .2s;z-index:15}.sidebar.closed{margin-left:-250px}.nav-label{font-size:10px;text-transform:uppercase;letter-spacing:1.2px;color:#93a1ad;font-weight:800;padding:12px 11px 7px}.nav-btn{display:flex;align-items:center;gap:11px;width:100%;border:0;background:transparent;color:#536575;padding:10px 11px;border-radius:9px;text-align:left;margin:2px 0;font-weight:650}.nav-btn:hover,.nav-btn.active{background:#eaf3f9;color:var(--navy)}.nav-ico{width:30px;height:30px;flex:0 0 30px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;font-size:16px;background:#eef4f8;box-shadow:inset 0 0 0 1px #dfe9f0}.nav-btn{gap:10px;padding:8px 10px}.nav-btn.active .nav-ico{background:#d9ebf7;box-shadow:inset 0 0 0 1px #c5dfef}.main{min-width:0;flex:1;padding:26px clamp(16px,3vw,36px) 50px}.page-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:22px}.page-head h2{font-size:23px;margin:0;color:var(--navy)}.page-head p{margin:4px 0 0;color:var(--muted)}.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:19px;box-shadow:var(--shadow);margin-bottom:18px}.panel h3{margin:0 0 15px;color:var(--navy);font-size:15px}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}.stat{background:white;border:1px solid var(--line);border-radius:13px;padding:17px;box-shadow:var(--shadow)}.stat span{color:var(--muted);font-size:12px}.stat strong{display:block;font-size:26px;color:var(--navy);margin-top:5px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}.form-grid .field{margin-bottom:12px}.span2{grid-column:1/-1}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-bottom:14px}.toolbar input,.toolbar select{width:auto;min-width:145px}.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px}table{border-collapse:collapse;width:100%;min-width:620px;background:white}th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);font-size:12px;vertical-align:middle}th{background:#f3f7fa;color:#536575;font-weight:800;white-space:nowrap}tr:last-child td{border-bottom:0}.muted{color:var(--muted)}.empty{text-align:center;color:var(--muted);padding:28px}.notice{padding:11px 13px;border-radius:9px;background:#edf6fb;color:#315b77;font-size:12px;margin-bottom:14px}.status{font-size:12px;color:var(--green);font-weight:700}.period{display:flex;gap:8px;flex-wrap:wrap}.period select{max-width:180px}.money-total{font-size:24px;font-weight:800;color:var(--navy)}.chip{display:inline-block;background:#eaf3f9;color:#245879;padding:3px 8px;border-radius:30px;font-size:11px;font-weight:700}.mobile-overlay{display:none}
+@media(max-width:900px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.sidebar{position:fixed;top:68px;bottom:0;left:0;box-shadow:10px 0 30px #102b4620}.sidebar.closed{margin-left:-260px}.mobile-overlay.show{display:block;position:fixed;inset:68px 0 0;background:#102b4655;z-index:12}.main{padding:20px 15px 40px}}
+@media(max-width:600px){.topbar{padding:0 12px}.top-title{font-size:12px}.user-area span{display:none}.main{padding:17px 12px 35px}.page-head{display:block}.page-head .actions{margin-top:12px}.stats{gap:9px}.stat{padding:13px}.stat strong{font-size:22px}.grid,.grid.three,.form-grid{grid-template-columns:1fr}.span2{grid-column:auto}.panel{padding:14px}.toolbar input,.toolbar select{width:100%}.period select{flex:1;min-width:120px}}
+@media print{.topbar,.sidebar,.mobile-overlay,.no-print,.actions,.toolbar{display:none!important}.shell{display:block}.main{padding:0}.panel,.stat{box-shadow:none;break-inside:avoid}body{background:white}.page-head h2{font-size:20px}}
+</style>
+</head>
+<body>
+<section id="loginView">
+ <div class="login-card">
+  <div class="brand-mark">PTB</div>
+  <h1>PAGUYUBAN TEKNIK<br>BERSATU SJA2</h1>
+  <p class="sub">Masuk menggunakan akun Admin</p>
+  <form id="loginForm">
+   <div class="field"><label>Email Admin</label><input id="loginEmail" type="email" autocomplete="username" required placeholder="admin@email.com"></div>
+   <div class="field"><label>Kata sandi</label><input id="loginPassword" type="password" autocomplete="current-password" required placeholder="Masukkan kata sandi"></div>
+   <button class="btn" id="loginBtn" type="submit">Masuk ke Aplikasi</button>
+   <div class="error" id="loginError"></div>
+  </form>
+ </div>
+</section>
+<section id="appView" class="hidden">
+ <header class="topbar">
+  <div class="top-left"><button class="hamb" id="menuToggle" aria-label="Buka menu">☰</button><div class="top-title">PAGUYUBAN TEKNIK BERSATU<small>SJA2 · SISTEM PENDATAAN PAGUYUBAN</small></div></div>
+  <div class="user-area"><span id="adminEmail"></span><button class="btn light small" id="logoutBtn">Keluar</button></div>
+ </header>
+ <div class="mobile-overlay" id="overlay"></div>
+ <div class="shell">
+  <aside class="sidebar" id="sidebar">
+   <div class="nav-label">Menu utama</div>
+   <button class="nav-btn active" data-page="dashboard"><span class="nav-ico">🏠</span>Dashboard</button>
+   <button class="nav-btn" data-page="warga"><span class="nav-ico">👨‍👩‍👧‍👦</span>Data Warga</button>
+   <button class="nav-btn" data-page="laporan"><span class="nav-ico">📊</span>Laporan Bulanan</button>
+   <div class="nav-label">Isi laporan</div>
+   <button class="nav-btn" data-page="pengurus"><span class="nav-ico">🤝</span>Pengurus</button>
+   <button class="nav-btn" data-page="tpa"><span class="nav-ico">📖</span>Kegiatan TPA</button>
+   <button class="nav-btn" data-page="pengajian"><span class="nav-ico">🕌</span>Pengajian Anak</button>
+   <button class="nav-btn" data-page="kegiatan"><span class="nav-ico">🌿</span>Kegiatan Lingkungan</button>
+   <button class="nav-btn" data-page="fasilitas"><span class="nav-ico">🛠️</span>Fasilitas Umum</button>
+   <button class="nav-btn" data-page="5k2s"><span class="nav-ico">⭐</span>Penilaian 5K2S</button>
+   <button class="nav-btn" data-page="dana"><span class="nav-ico">💰</span>Bantuan Dana</button>
+  </aside>
+  <main class="main" id="mainContent"></main>
+ </div>
+</section>
+<script>
+(() => {
+'use strict';
+const SUPABASE_URL = 'https://tuzpuskopxdszkvzpwng.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_JRvWacUc17kh9AchItjzcQ_WTUv_CXp';
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = id => document.getElementById(id);
+const state = {page:'dashboard', report:null, warga:[], bantuan:[], editingWarga:null, month:new Date().getMonth()+1, year:new Date().getFullYear()};
+const months = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const val = v => v == null ? '' : String(v);
+const money = n => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(n)||0);
+const toast = msg => { let el=$('toast'); if(!el){el=document.createElement('div');el.id='toast';el.style.cssText='position:fixed;right:18px;bottom:18px;background:#102b46;color:white;padding:12px 16px;border-radius:10px;z-index:80;box-shadow:0 8px 25px #0003;max-width:calc(100% - 36px)';document.body.append(el)} el.textContent=msg;el.style.display='block';clearTimeout(window.__toastTimer);window.__toastTimer=setTimeout(()=>el.style.display='none',3200);};
+const fail = (err, fallback='Terjadi kesalahan') => {console.error(err);toast(err?.message || fallback);};
+function showApp(session){$('loginView').classList.add('hidden');$('appView').classList.remove('hidden');$('adminEmail').textContent=session.user.email||'Admin';render();}
+function showLogin(){$('appView').classList.add('hidden');$('loginView').classList.remove('hidden');}
+async function ensureReport(){
+ let {data,error}=await db.from('paguyuban_laporan').select('*').eq('bulan',state.month).eq('tahun',state.year).maybeSingle();
+ if(error) throw error;
+ if(!data){const r=await db.from('paguyuban_laporan').insert({bulan:state.month,tahun:state.year}).select().single();if(r.error)throw r.error;data=r.data;}
+ state.report=data; return data;
+}
+async function loadReport(){
+ const {data,error}=await db.from('paguyuban_laporan').select('*').eq('bulan',state.month).eq('tahun',state.year).maybeSingle();
+ if(error)throw error;state.report=data||null;return state.report;
+}
+function periodControls(){const currentYear=new Date().getFullYear();const years=Array.from({length:6},(_,i)=>currentYear-i);if(state.year<=currentYear&&!years.includes(state.year))years.push(state.year);years.sort((a,b)=>b-a);return `<div class="period"><select id="periodMonth" aria-label="Bulan">${months.map((m,i)=>`<option value="${i+1}" ${state.month===i+1?'selected':''}>${m}</option>`).join('')}</select><select id="periodYear" aria-label="Tahun">${years.map(y=>`<option ${state.year===y?'selected':''}>${y}</option>`).join('')}</select><button class="btn secondary" id="applyPeriod">Tampilkan Periode</button></div>`}
+function head(title,desc,extra=''){return `<div class="page-head"><div><h2>${title}</h2><p>${desc}</p></div>${extra}</div>`}
+function field(name,label,type='text',value='',opts={}){let id=opts.id||name,required=opts.required?'required':'';if(type==='select'){return `<div class="field"><label for="${id}">${label}</label><select id="${id}" name="${name}"><option value="">— Belum diisi —</option>${(opts.options||[]).map(o=>`<option value="${esc(o.value)}" ${String(value)===String(o.value)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></div>`}if(type==='textarea')return `<div class="field ${opts.span?'span2':''}"><label for="${id}">${label}</label><textarea id="${id}" name="${name}" ${required}>${esc(value)}</textarea></div>`;return `<div class="field"><label for="${id}">${label}</label><input id="${id}" name="${name}" type="${type}" value="${esc(value)}" ${type==='number'?'step="1"':''} ${required}></div>`}
+function formPanel(title,inner,buttons='<button class="btn" type="submit">Simpan</button>'){return `<section class="panel"><h3>${title}</h3><form class="form-grid" id="dataForm">${inner}<div class="actions span2">${buttons}</div></form></section>`}
+async function render(){
+ document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===state.page));
+ const pages={dashboard:renderDashboard,warga:renderWarga,laporan:renderLaporan,pengurus:()=>renderModule('pengurus'),tpa:()=>renderModule('tpa'),pengajian:()=>renderModule('pengajian'),kegiatan:()=>renderModule('kegiatan'),fasilitas:()=>renderModule('fasilitas'),'5k2s':()=>renderModule('5k2s'),dana:renderDana};
+ try{await pages[state.page]();}catch(e){$('mainContent').innerHTML=`<div class="panel"><h3>Gagal memuat data</h3><p class="muted">${esc(e.message)}</p><button class="btn" onclick="location.reload()">Muat ulang</button></div>`;console.error(e);}
+}
+async function renderDashboard(){
+ const {count:wargaCount,error:wErr}=await db.from('paguyuban_warga').select('*',{count:'exact',head:true});if(wErr)throw wErr;
+ const {data:reports,error:rErr}=await db.from('paguyuban_laporan').select('*').order('tahun',{ascending:false}).order('bulan',{ascending:false}).limit(5);if(rErr)throw rErr;
+ const report=await loadReport();let total=0;if(report){const {data,error}=await db.from('paguyuban_bantuan_dana').select('jumlah_biaya').eq('laporan_id',report.id);if(error)throw error;total=(data||[]).reduce((s,x)=>s+Number(x.jumlah_biaya||0),0);}
+ $('mainContent').innerHTML=head('Dashboard','Ringkasan Paguyuban Teknik Bersatu SJA2',periodControls())+
+ `<div class="stats"><div class="stat"><span>Total data warga</span><strong>${wargaCount||0}</strong></div><div class="stat"><span>Periode aktif</span><strong style="font-size:19px">${months[state.month-1]} ${state.year}</strong></div><div class="stat"><span>Status laporan</span><strong style="font-size:19px">${report?'Tersedia':'Belum ada'}</strong></div><div class="stat"><span>Pengajuan dana periode ini</span><strong style="font-size:19px">${money(total)}</strong></div></div>
+ <section class="panel"><h3>Selamat datang, Admin</h3><p class="muted">Gunakan menu di sebelah kiri untuk mengelola data warga dan mengisi laporan bulanan. Setiap kolom laporan boleh dibiarkan kosong apabila datanya belum tersedia.</p><div class="actions"><button class="btn" data-goto="laporan">Buka laporan bulanan</button><button class="btn secondary" data-goto="warga">Kelola data warga</button></div></section>
+ <section class="panel"><h3>Riwayat laporan terbaru</h3>${reports?.length?`<div class="table-wrap"><table><thead><tr><th>Periode</th><th>Tanggal laporan</th><th>Aksi</th></tr></thead><tbody>${reports.map(r=>`<tr><td>${months[r.bulan-1]} ${r.tahun}</td><td>${esc(r.tanggal_laporan||'—')}</td><td><button class="btn small secondary" data-open-period="${r.bulan}|${r.tahun}">Buka</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Belum ada laporan tersimpan.</div>'}</section>`;
+ bindPeriod();bindGoto();
+}
+async function renderWarga(){
+ const {data,error}=await db.from('paguyuban_warga').select('*').order('nama_ayah',{ascending:true});if(error)throw error;state.warga=data||[];
+ const w=state.warga.find(x=>x.id===state.editingWarga)||{};
+ let childRows=[];
+ if(state.editingWarga){const {data,error}=await db.from('paguyuban_anak').select('*').eq('warga_id',state.editingWarga).order('urutan',{ascending:true});if(error)throw error;childRows=data||[];}
+ if(!childRows.length)childRows=[{}];
+ const childMarkup=childRows.map((c,i)=>childCard(c,i)).join('');
+ $('mainContent').innerHTML=head('Data Warga Paguyuban','Pendataan keluarga, status perkawinan, dan anak warga')+
+ `<section class="panel"><h3>A. Identitas Warga / Keluarga</h3><form id="dataForm">
+ <div class="form-grid">
+ ${field('nama_warga','Nama warga / kepala keluarga','text',w.nama_warga)}
+ ${field('status_perkawinan','Status perkawinan','select',w.status_perkawinan,{options:[{value:'Belum Kawin',label:'Belum Kawin'},{value:'Kawin',label:'Kawin'},{value:'Janda',label:'Janda'},{value:'Duda',label:'Duda'},{value:'Cerai Hidup',label:'Cerai Hidup'},{value:'Cerai Mati',label:'Cerai Mati'},{value:'Lainnya',label:'Lainnya'}]})}
+ ${field('nama_ayah','Nama Ayah','text',w.nama_ayah)}
+ ${field('nama_ibu','Nama Ibu','text',w.nama_ibu)}
+ ${field('jumlah_anggota_keluarga','Jumlah anggota keluarga','number',w.jumlah_anggota_keluarga)}
+ ${field('alamat','Alamat','text',w.alamat)}
+ ${field('nomor_rumah','Nomor rumah','text',w.nomor_rumah)}
+ ${field('keterangan','Keterangan','textarea',w.keterangan,{span:true})}
+ </div>
+ <div class="panel" style="background:#f8fbfd;box-shadow:none;margin:8px 0 14px">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">B. Data Anak</h3><button class="btn secondary small" type="button" id="addChild">＋ Tambah Anak</button></div>
+  <p class="muted" style="font-size:12px;margin:6px 0 12px">Isi satu kartu untuk setiap anak. Jika belum memiliki anak atau warga belum kawin, bagian ini boleh dikosongkan.</p>
+  <div id="childrenList">${childMarkup}</div>
+ </div>
+ <div class="actions"><button class="btn" type="submit">${state.editingWarga?'Perbarui data keluarga':'Simpan data keluarga'}</button>${state.editingWarga?'<button class="btn secondary" type="button" id="cancelEdit">Batal</button>':''}</div>
+ </form></section>`;
+ $('mainContent').insertAdjacentHTML('beforeend',`<section class="panel"><h3>Daftar Keluarga (${state.warga.length})</h3><div class="toolbar"><input id="searchWarga" placeholder="Cari nama warga, Ayah, Ibu, atau status..."></div><div class="table-wrap"><table><thead><tr><th>Nama warga / kepala keluarga</th><th>Status perkawinan</th><th>Nama Ayah</th><th>Nama Ibu</th><th>Jumlah anggota</th><th>Alamat / No. rumah</th><th>Aksi</th></tr></thead><tbody id="wargaRows">${wargaRows(state.warga)}</tbody></table></div></section>`);
+ $('addChild').onclick=()=>{const list=$('childrenList');const idx=list.querySelectorAll('.child-card').length;list.insertAdjacentHTML('beforeend',childCard({},idx));};
+ $('childrenList').addEventListener('click',e=>{const b=e.target.closest('[data-remove-child]');if(!b)return;const cards=[...$('childrenList').querySelectorAll('.child-card')];if(cards.length===1){cards[0].querySelectorAll('input,select').forEach(el=>el.value='');return;}b.closest('.child-card').remove();renumberChildren();});
+ $('dataForm').onsubmit=async e=>{e.preventDefault();try{
+  const fd=new FormData(e.currentTarget);const payload={};['nama_warga','status_perkawinan','nama_ayah','nama_ibu','jumlah_anggota_keluarga','alamat','nomor_rumah','keterangan'].forEach(k=>{const v=fd.get(k);payload[k]=v===''?null:v;});
+  payload.jumlah_anggota_keluarga=payload.jumlah_anggota_keluarga==null?null:Number(payload.jumlah_anggota_keluarga);
+  let familyId=state.editingWarga;
+  if(familyId){const {error}=await db.from('paguyuban_warga').update(payload).eq('id',familyId);if(error)throw error;}
+  else{const {data,error}=await db.from('paguyuban_warga').insert(payload).select('id').single();if(error)throw error;familyId=data.id;}
+  const cards=[...$('childrenList').querySelectorAll('.child-card')];const kids=cards.map((card,i)=>{const get=n=>card.querySelector(`[name="${n}"]`)?.value?.trim()||null;return {warga_id:familyId,urutan:i+1,nama_anak:get('nama_anak'),umur_anak:get('umur_anak')?Number(get('umur_anak')):null,jenis_kelamin:get('jenis_kelamin'),pendidikan:get('pendidikan')};}).filter(k=>k.nama_anak||k.umur_anak!==null||k.jenis_kelamin||k.pendidikan);
+  const {error:delError}=await db.from('paguyuban_anak').delete().eq('warga_id',familyId);if(delError)throw delError;
+  if(kids.length){const {error:insError}=await db.from('paguyuban_anak').insert(kids);if(insError)throw insError;}
+  state.editingWarga=null;toast('Data keluarga dan anak berhasil disimpan.');renderWarga();
+ }catch(err){fail(err)}};
+ $('cancelEdit')?.addEventListener('click',()=>{state.editingWarga=null;renderWarga()});
+ $('searchWarga').oninput=e=>{$('wargaRows').innerHTML=wargaRows(state.warga.filter(w=>JSON.stringify(w).toLowerCase().includes(e.target.value.toLowerCase())))};
+ $('wargaRows').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.edit){state.editingWarga=b.dataset.edit;renderWarga();}if(b.dataset.delete){if(!confirm('Hapus data keluarga ini beserta seluruh data anaknya?'))return;const {error}=await db.from('paguyuban_warga').delete().eq('id',b.dataset.delete);if(error)return fail(error);toast('Data keluarga dihapus.');renderWarga();}});
+}
+function childCard(c,i){return `<div class="child-card" style="border:1px solid var(--line);background:white;border-radius:10px;padding:13px;margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b class="child-title">Anak ${i+1}</b><button type="button" class="btn danger small" data-remove-child="1">Hapus</button></div><div class="form-grid">${field('nama_anak','Nama anak','text',c.nama_anak,{id:'nama_anak_'+i})}${field('umur_anak','Umur (tahun)','number',c.umur_anak,{id:'umur_anak_'+i})}${field('jenis_kelamin','Jenis kelamin','select',c.jenis_kelamin,{id:'jenis_kelamin_'+i,options:[{value:'Laki-laki',label:'Laki-laki'},{value:'Perempuan',label:'Perempuan'}]})}${field('pendidikan','Pendidikan','text',c.pendidikan,{id:'pendidikan_'+i})}</div></div>`}
+function renumberChildren(){document.querySelectorAll('#childrenList .child-card').forEach((c,i)=>{const t=c.querySelector('.child-title');if(t)t.textContent='Anak '+(i+1);});}
+function wargaRows(rows){return rows.length?rows.map(w=>`<tr><td>${esc(w.nama_warga||'—')}</td><td>${esc(w.status_perkawinan||'—')}</td><td>${esc(w.nama_ayah||'—')}</td><td>${esc(w.nama_ibu||'—')}</td><td>${esc(w.jumlah_anggota_keluarga??'—')}</td><td>${esc([w.alamat,w.nomor_rumah].filter(Boolean).join(' / ')||'—')}</td><td><button class="btn small secondary" data-edit="${w.id}">Edit</button> <button class="btn small danger" data-delete="${w.id}">Hapus</button></td></tr>`).join(''):'<tr><td colspan="7" class="empty">Belum ada data keluarga.</td></tr>'}
+async function renderLaporan(){
+ const r=await loadReport();
+ $('mainContent').innerHTML=head('Laporan Bulanan','Pilih periode untuk membuat atau membuka laporan',periodControls())+
+ `<section class="panel"><h3>Periode laporan</h3><div class="notice">Laporan dibuat otomatis saat pertama kali menyimpan salah satu bagian laporan. Periode yang sama hanya memiliki satu laporan.</div><p><b>Periode dipilih:</b> ${months[state.month-1]} ${state.year}</p><p><b>Status:</b> ${r?'<span class="status">Laporan sudah tersedia</span>':'<span class="muted">Belum dibuat — isi salah satu menu laporan untuk memulai.</span>'}</p><div class="actions"><button class="btn secondary" id="printReport">Cetak halaman</button><button class="btn secondary" id="exportReport">Ekspor ringkasan CSV</button></div></section>
+ <section class="panel"><h3>Riwayat semua laporan</h3><div id="historyTable" class="muted">Memuat riwayat...</div></section>`;
+ bindPeriod();$('printReport').onclick=()=>window.print();$('exportReport').onclick=exportSummary;
+ const {data,error}=await db.from('paguyuban_laporan').select('*').order('tahun',{ascending:false}).order('bulan',{ascending:false});if(error)throw error;
+ $('historyTable').innerHTML=data?.length?`<div class="table-wrap"><table><thead><tr><th>Bulan / Tahun</th><th>Tanggal laporan</th><th>Aksi</th></tr></thead><tbody>${data.map(x=>`<tr><td>${months[x.bulan-1]} ${x.tahun}</td><td>${esc(x.tanggal_laporan||'—')}</td><td><button class="btn small secondary" data-open-period="${x.bulan}|${x.tahun}">Pilih periode</button></td></tr>`).join('')}</tbody></table></div>`:'Belum ada riwayat laporan.';
+ bindOpenPeriod();
+}
+const configs={
+pengurus:{title:'Struktur Pengurus',desc:'Data ketua, sekretaris, dan bendahara',table:'paguyuban_pengurus',fields:[['nama_ketua','Nama Ketua','text'],['nama_sekretaris','Nama Sekretaris','text'],['nama_bendahara','Nama Bendahara','text']]},
+tpa:{title:'Kegiatan TPA',desc:'Data TPA, jumlah anak, pengasuh, dan kehadiran dalam hari',table:'paguyuban_tpa',fields:[['jumlah_anak','Jumlah anak','number'],['jumlah_tpa','Jumlah TPA','number'],['jumlah_pengasuh','Jumlah pengasuh','number'],['nama_pengasuh_1','Nama pengasuh 1','text'],['kehadiran_pengasuh_1','Kehadiran pengasuh 1 (hari)','number'],['nama_pengasuh_2','Nama pengasuh 2','text'],['kehadiran_pengasuh_2','Kehadiran pengasuh 2 (hari)','number'],['nama_pengasuh_3','Nama pengasuh 3','text'],['kehadiran_pengasuh_3','Kehadiran pengasuh 3 (hari)','number'],['nama_pengasuh_4','Nama pengasuh 4','text'],['kehadiran_pengasuh_4','Kehadiran pengasuh 4 (hari)','number'],['keterangan','Keterangan','textarea']]},
+pengajian:{title:'Pengajian Anak Usia Sekolah',desc:'Data pengajar mengaji dan jumlah anak',table:'paguyuban_pengajian',fields:[['nama_pengajar','Nama pengajar ngaji','text'],['jumlah_anak','Jumlah anak ikut mengaji','number'],['keterangan','Keterangan','textarea']]},
+kegiatan:{title:'Kegiatan Lingkungan',desc:'Jumlah pelaksanaan kegiatan dalam satu bulan',table:'paguyuban_kegiatan',fields:[['yasinan_evangelisasi','Yasinan / Evangelisasi (kali)','number'],['posyandu','Posyandu (kali)','number'],['gotong_royong','Gotong royong (kali)','number'],['olahraga','Olahraga (kali)','number'],['ramah_tamah_warga_staf','Ramah tamah warga dan staf (kali)','number'],['ronda','Ronda (kali)','number'],['keterangan_lain','Kegiatan / keterangan tambahan','textarea']]},
+fasilitas:{title:'Pemeliharaan Fasilitas Umum',desc:'Pilih B = Baik atau K = Kurang. Kosongkan jika belum dinilai.',table:'paguyuban_fasilitas',fields:['mck','tempat_sampah','spal','jemuran','pos_ronda','apotik_hidup','pagar','papan_nama','tpsa'].map((k)=>[k,({mck:'MCK',tempat_sampah:'Tempat sampah',spal:'SPAL',jemuran:'Jemuran',pos_ronda:'Pos ronda',apotik_hidup:'Apotik hidup',pagar:'Pagar',papan_nama:'Papan nama',tpsa:'TPSA'})[k],'select',{options:[{value:'B',label:'B — Baik'},{value:'K',label:'K — Kurang'}]}]).concat([['keterangan','Keterangan','textarea']])},
+'5k2s':{title:'Penilaian Lingkungan 5K2S',desc:'Penilaian kondisi lingkungan: B = Baik, K = Kurang',table:'paguyuban_5k2s',fields:[['kebersihan_kerapihan','Kebersihan dan kerapihan lingkungan rumah','select',{options:[{value:'B',label:'B — Baik'},{value:'K',label:'K — Kurang'}]}],['fasilitas_umum','Fasilitas umum (musala, gereja, dan lainnya)','select',{options:[{value:'B',label:'B — Baik'},{value:'K',label:'K — Kurang'}]}],['keasrian_lingkungan','Keasrian lingkungan (jalan tertata dan pohon)','select',{options:[{value:'B',label:'B — Baik'},{value:'K',label:'K — Kurang'}]}],['keselamatan_lingkungan','Keselamatan lingkungan (penyimpanan alat kerja)','select',{options:[{value:'B',label:'B — Baik'},{value:'K',label:'K — Kurang'}]}],['keterangan','Keterangan','textarea']]}
+};
+async function renderModule(key){
+ const c=configs[key];const report=await loadReport();let row={};if(report){const {data,error}=await db.from(c.table).select('*').eq('laporan_id',report.id).maybeSingle();if(error)throw error;row=data||{};}
+ const fields=c.fields.map(f=>field(f[0],f[1],f[2],row[f[0]],f[3]||{})).join('');
+ $('mainContent').innerHTML=head(c.title,c.desc,periodControls())+`<div class="notice">Periode aktif: <b>${months[state.month-1]} ${state.year}</b>. Semua isian bersifat opsional.</div>`+formPanel(c.title,fields)+`<section class="panel"><h3>Status penyimpanan</h3><p class="muted">${report?'Laporan periode ini sudah tersedia.':'Laporan akan dibuat otomatis ketika data disimpan.'}</p></section>`;
+ bindPeriod();
+ $('dataForm').onsubmit=async e=>{e.preventDefault();try{const rp=await ensureReport();const payload=Object.fromEntries(new FormData(e.currentTarget));payload.laporan_id=rp.id;c.fields.forEach(f=>{const k=f[0];if(f[2]==='number')payload[k]=payload[k]===''?null:Number(payload[k]);else if(payload[k]==='')payload[k]=null;});const {error}=await db.from(c.table).upsert(payload,{onConflict:'laporan_id'});if(error)throw error;toast('Data '+c.title+' berhasil disimpan.');renderModule(key);}catch(err){fail(err)}};
+}
+async function renderDana(){
+ const report=await loadReport();let rows=[];if(report){const {data,error}=await db.from('paguyuban_bantuan_dana').select('*').eq('laporan_id',report.id).order('created_at');if(error)throw error;rows=data||[];}
+ state.bantuan=rows;const total=rows.reduce((s,x)=>s+Number(x.jumlah_biaya||0),0);
+ $('mainContent').innerHTML=head('Pengajuan Bantuan Dana','Rincian pengajuan bantuan kegiatan paguyuban per bulan',periodControls())+
+ `<div class="notice">Periode aktif: <b>${months[state.month-1]} ${state.year}</b>. Tambahkan kebutuhan lain pada kolom nama kegiatan. Nominal boleh kosong atau nol.</div>
+ <section class="panel"><h3>Tambah rincian bantuan</h3><form id="fundForm" class="form-grid">${field('nama_kegiatan','Nama kegiatan / kebutuhan','text')}${field('jumlah_biaya','Jumlah biaya (rupiah)','number')}${field('keterangan','Keterangan','textarea','','{span:true}') .replace('class="field"','class="field span2"')}<div class="actions span2"><button class="btn" type="submit">Tambah rincian</button></div></form></section>
+ <section class="panel"><h3>Rincian bantuan dana</h3><div class="table-wrap"><table><thead><tr><th>Nama kegiatan</th><th>Jumlah biaya</th><th>Keterangan</th><th>Aksi</th></tr></thead><tbody>${rows.length?rows.map(x=>`<tr><td>${esc(x.nama_kegiatan||'—')}</td><td>${money(x.jumlah_biaya)}</td><td>${esc(x.keterangan||'—')}</td><td><button class="btn small danger" data-fund-delete="${x.id}">Hapus</button></td></tr>`).join(''):'<tr><td colspan="4" class="empty">Belum ada rincian bantuan dana.</td></tr>'}</tbody></table></div><div style="display:flex;justify-content:flex-end;align-items:center;gap:14px;margin-top:16px"><b>Total bantuan dana</b><span class="money-total">${money(total)}</span></div></section>`;
+ bindPeriod();
+ $('fundForm').onsubmit=async e=>{e.preventDefault();try{const rp=await ensureReport();const fd=new FormData(e.currentTarget);const payload={laporan_id:rp.id,nama_kegiatan:fd.get('nama_kegiatan')||null,jumlah_biaya:fd.get('jumlah_biaya')===''?null:Number(fd.get('jumlah_biaya')),keterangan:fd.get('keterangan')||null};const {error}=await db.from('paguyuban_bantuan_dana').insert(payload);if(error)throw error;toast('Rincian bantuan ditambahkan.');renderDana()}catch(err){fail(err)}};
+ $('mainContent').addEventListener('click',async e=>{const b=e.target.closest('[data-fund-delete]');if(!b)return;if(!confirm('Hapus rincian bantuan ini?'))return;const {error}=await db.from('paguyuban_bantuan_dana').delete().eq('id',b.dataset.fundDelete);if(error)return fail(error);renderDana();});
+}
+function bindPeriod(){const b=$('applyPeriod');if(b)b.onclick=()=>{state.month=Number($('periodMonth').value);state.year=Number($('periodYear').value);render();};bindOpenPeriod();}
+function bindOpenPeriod(){document.querySelectorAll('[data-open-period]').forEach(b=>b.onclick=()=>{const [m,y]=b.dataset.openPeriod.split('|');state.month=Number(m);state.year=Number(y);state.page='laporan';render();});}
+function bindGoto(){document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>{state.page=b.dataset.goto;render();});}
+async function exportSummary(){
+ try{const r=await loadReport();if(!r){toast('Belum ada laporan pada periode ini.');return;}const tables=Object.values(configs);let lines=[['Bagian','Nama kolom','Nilai']];for(const c of tables){const {data,error}=await db.from(c.table).select('*').eq('laporan_id',r.id).maybeSingle();if(error)throw error;if(data)c.fields.forEach(f=>lines.push([c.title,f[1],data[f[0]]??'']));}
+ const {data:funds,error}=await db.from('paguyuban_bantuan_dana').select('*').eq('laporan_id',r.id);if(error)throw error;(funds||[]).forEach(x=>lines.push(['Bantuan Dana',x.nama_kegiatan||'',x.jumlah_biaya??'']));
+ const csv=lines.map(row=>row.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');download('\ufeff'+csv,`Laporan_Paguyuban_${state.year}_${String(state.month).padStart(2,'0')}.csv`,'text/csv;charset=utf-8;');}catch(e){fail(e)}
+}
+function download(content,name,type){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);}
+$('loginForm').onsubmit=async e=>{e.preventDefault();$('loginError').textContent='';$('loginBtn').disabled=true;$('loginBtn').textContent='Memeriksa...';const {data,error}=await db.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('loginPassword').value});$('loginBtn').disabled=false;$('loginBtn').textContent='Masuk ke Aplikasi';if(error){$('loginError').textContent=error.message;return;}showApp(data.session);};
+$('logoutBtn').onclick=async()=>{const {error}=await db.auth.signOut();if(error)return fail(error);showLogin();};
+$('menuToggle').onclick=()=>{$('sidebar').classList.toggle('closed');$('overlay').classList.toggle('show');};
+$('overlay').onclick=()=>{$('sidebar').classList.add('closed');$('overlay').classList.remove('show');};
+document.querySelectorAll('.nav-btn').forEach(b=>b.onclick=()=>{state.page=b.dataset.page;render();if(innerWidth<=900){$('sidebar').classList.add('closed');$('overlay').classList.remove('show');}});
+(async()=>{const {data:{session}}=await db.auth.getSession();if(session)showApp(session);else showLogin();db.auth.onAuthStateChange((_event,session)=>{if(session)showApp(session);else showLogin();});})();
+})();
+</script>
+</body>
+</html>
