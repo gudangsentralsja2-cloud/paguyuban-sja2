@@ -14,6 +14,20 @@
 @media(max-width:900px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.sidebar{position:fixed;top:68px;bottom:0;left:0;box-shadow:10px 0 30px #102b4620}.sidebar.closed{margin-left:-260px}.mobile-overlay.show{display:block;position:fixed;inset:68px 0 0;background:#102b4655;z-index:12}.main{padding:20px 15px 40px}}
 @media(max-width:600px){.topbar{padding:0 12px}.top-title{font-size:12px}.user-area span{display:none}.main{padding:17px 12px 35px}.page-head{display:block}.page-head .actions{margin-top:12px}.stats{gap:9px}.stat{padding:13px}.stat strong{font-size:22px}.grid,.grid.three,.form-grid{grid-template-columns:1fr}.span2{grid-column:auto}.panel{padding:14px}.toolbar input,.toolbar select{width:100%}.period select{flex:1;min-width:120px}}
 @media print{.topbar,.sidebar,.mobile-overlay,.no-print,.actions,.toolbar{display:none!important}.shell{display:block}.main{padding:0}.panel,.stat{box-shadow:none;break-inside:avoid}body{background:white}.page-head h2{font-size:20px}}
+
+.dashboard-pinned{border-top:4px solid var(--blue);background:linear-gradient(135deg,#fff,#f5faff)}
+.dash-topline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.dash-topline h2{margin:2px 0 0;color:var(--navy);font-size:25px}
+.dash-brand{font-weight:900;color:var(--navy);letter-spacing:.5px}
+.dash-info-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dash-info-grid>div{padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;min-width:0}
+.dash-info-grid span{display:block;font-size:11px;color:var(--muted);margin-bottom:4px}
+.dash-info-grid b{display:block;color:var(--navy);overflow-wrap:anywhere}
+.dash-stats{margin:12px 0}
+.dash-list{margin:0;padding-left:20px;line-height:1.9}
+@media(max-width:700px){.dash-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-topline h2{font-size:21px}}
+@media(max-width:430px){.dash-info-grid{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
@@ -93,14 +107,72 @@ async function render(){
  try{await pages[state.page]();}catch(e){$('mainContent').innerHTML=`<div class="panel"><h3>Gagal memuat data</h3><p class="muted">${esc(e.message)}</p><button class="btn" onclick="location.reload()">Muat ulang</button></div>`;console.error(e);}
 }
 async function renderDashboard(){
- const {count:wargaCount,error:wErr}=await db.from('paguyuban_warga').select('*',{count:'exact',head:true});if(wErr)throw wErr;
- const {data:reports,error:rErr}=await db.from('paguyuban_laporan').select('*').order('tahun',{ascending:false}).order('bulan',{ascending:false}).limit(5);if(rErr)throw rErr;
- const report=await loadReport();let total=0;if(report){const {data,error}=await db.from('paguyuban_bantuan_dana').select('jumlah_biaya').eq('laporan_id',report.id);if(error)throw error;total=(data||[]).reduce((s,x)=>s+Number(x.jumlah_biaya||0),0);}
- $('mainContent').innerHTML=head('Dashboard','Ringkasan Paguyuban Teknik Bersatu SJA2',periodControls())+
- `<div class="stats"><div class="stat"><span>Total data warga</span><strong>${wargaCount||0}</strong></div><div class="stat"><span>Periode aktif</span><strong style="font-size:19px">${months[state.month-1]} ${state.year}</strong></div><div class="stat"><span>Status laporan</span><strong style="font-size:19px">${report?'Tersedia':'Belum ada'}</strong></div><div class="stat"><span>Pengajuan dana periode ini</span><strong style="font-size:19px">${money(total)}</strong></div></div>
- <section class="panel"><h3>Selamat datang, Admin</h3><p class="muted">Gunakan menu di sebelah kiri untuk mengelola data warga dan mengisi laporan bulanan. Setiap kolom laporan boleh dibiarkan kosong apabila datanya belum tersedia.</p><div class="actions"><button class="btn" data-goto="laporan">Buka laporan bulanan</button><button class="btn secondary" data-goto="warga">Kelola data warga</button></div></section>
- <section class="panel"><h3>Riwayat laporan terbaru</h3>${reports?.length?`<div class="table-wrap"><table><thead><tr><th>Periode</th><th>Tanggal laporan</th><th>Aksi</th></tr></thead><tbody>${reports.map(r=>`<tr><td>${months[r.bulan-1]} ${r.tahun}</td><td>${esc(r.tanggal_laporan||'—')}</td><td><button class="btn small secondary" data-open-period="${r.bulan}|${r.tahun}">Buka</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Belum ada laporan tersimpan.</div>'}</section>`;
- bindPeriod();bindGoto();
+ const year=state.year;
+ const {data:warga,error:wErr}=await db.from('paguyuban_warga').select('*').order('nama_ayah',{ascending:true});if(wErr)throw wErr;
+ const families=(warga||[]).filter(x=>String(x.nama_ayah||'').trim()||String(x.nama_ibu||'').trim());
+ const {data:kids,error:kErr}=await db.from('paguyuban_anak').select('*');if(kErr)throw kErr;
+ const {data:allReports,error:rErr}=await db.from('paguyuban_laporan').select('*').order('tahun',{ascending:false});if(rErr)throw rErr;
+ const reports=(allReports||[]).filter(r=>Number(r.tahun)===Number(year)&&Number(r.bulan)===Number(state.month));
+ const reportIds=reports.map(x=>x.id);
+ let facilities=[],scores=[],fundRows=[],leaders={};
+ if(reportIds.length){
+  const [fr,sr,br,pr]=await Promise.all([
+   db.from('paguyuban_fasilitas').select('*').in('laporan_id',reportIds),
+   db.from('paguyuban_5k2s').select('*').in('laporan_id',reportIds),
+   db.from('paguyuban_bantuan_dana').select('jumlah_biaya').in('laporan_id',reportIds),
+   db.from('paguyuban_pengurus').select('*').in('laporan_id',reportIds)
+  ]);
+  if(fr.error)throw fr.error;if(sr.error)throw sr.error;if(br.error)throw br.error;if(pr.error)throw pr.error;
+  facilities=fr.data||[];scores=sr.data||[];fundRows=br.data||[];
+  leaders=pr.data?.[0]||{};
+ }else{
+  const {data:latest,error}=await db.from('paguyuban_pengurus').select('*').order('created_at',{ascending:false}).limit(1);
+  if(error)throw error;leaders=latest?.[0]||{};
+ }
+ const totalFunds=fundRows.reduce((s,x)=>s+Number(x.jumlah_biaya||0),0);
+ const facilityLabels={mck:'MCK',tempat_sampah:'Tempat sampah',spal:'SPAL',jemuran:'Jemuran',pos_ronda:'Pos ronda',apotik_hidup:'Apotik hidup',pagar:'Pagar',papan_nama:'Papan nama',tpsa:'TPSA'};
+ const facilityMissing=[...new Set(facilities.flatMap(r=>Object.entries(facilityLabels).filter(([k])=>r[k]==='K').map(([,label])=>label)))];
+ const scoreLabels={kebersihan_kerapihan:'Kebersihan dan kerapihan lingkungan rumah',fasilitas_umum:'Fasilitas umum',keasrian_lingkungan:'Keasrian lingkungan',keselamatan_lingkungan:'Keselamatan lingkungan'};
+ const scoreMissing=[...new Set(scores.flatMap(r=>Object.entries(scoreLabels).filter(([k])=>r[k]==='K').map(([,label])=>label)))];
+ const people=[];
+ (warga||[]).forEach(f=>{
+  if(f.nama_ayah)people.push({name:f.nama_ayah,gender:'Laki-laki',birth:f.tanggal_lahir_suami});
+  if(f.nama_ibu)people.push({name:f.nama_ibu,gender:'Perempuan',birth:f.tanggal_lahir_istri});
+ });
+ (kids||[]).forEach(c=>{if(c.nama_anak)people.push({name:c.nama_anak,gender:c.jenis_kelamin==='Laki-laki'?'Laki-laki':c.jenis_kelamin==='Perempuan'?'Perempuan':(c.jenis_kelamin||'Tidak diketahui'),birth:c.tanggal_lahir_anak});});
+ const today=new Date();
+ people.forEach(p=>p.age=calculateAge(p.birth,today));
+ const ageOptions=[{v:'all',t:'Semua usia'},{v:'0-5',t:'0–5 tahun'},{v:'6-12',t:'6–12 tahun'},{v:'13-17',t:'13–17 tahun'},{v:'18-25',t:'18–25 tahun'},{v:'26-40',t:'26–40 tahun'},{v:'41-59',t:'41–59 tahun'},{v:'60+',t:'60 tahun ke atas'},{v:'unknown',t:'Usia belum diketahui'}];
+ const ageMatch=(p,v)=>v==='all'||(v==='unknown'&&p.age===null)||(v==='0-5'&&p.age!==null&&p.age<=5)||(v==='6-12'&&p.age>=6&&p.age<=12)||(v==='13-17'&&p.age>=13&&p.age<=17)||(v==='18-25'&&p.age>=18&&p.age<=25)||(v==='26-40'&&p.age>=26&&p.age<=40)||(v==='41-59'&&p.age>=41&&p.age<=59)||(v==='60+'&&p.age>=60);
+ const yearOptions=Array.from(new Set([new Date().getFullYear(),...(allReports||[]).map(r=>Number(r.tahun))])).filter(Number.isFinite).sort((a,b)=>b-a);
+ $('mainContent').innerHTML=head('Dashboard','Ringkasan Paguyuban Teknik Bersatu SJA2',
+ `<div class="period"><select id="dashMonth" aria-label="Filter bulan">${months.map((m,i)=>`<option value="${i+1}" ${Number(state.month)===i+1?'selected':''}>${m}</option>`).join('')}</select><select id="dashYear" aria-label="Filter tahun">${yearOptions.map(y=>`<option value="${y}" ${Number(year)===y?'selected':''}>${y}</option>`).join('')}</select><button class="btn secondary" id="applyDashPeriod">Tampilkan</button></div>`) +
+ `<section class="panel dashboard-pinned"><div class="dash-topline"><div><span class="muted">Periode dashboard</span><h2>${months[state.month-1]} ${year}</h2></div><div class="dash-brand">PAGUYUBAN TEKNIK BERSATU SJA2</div></div>
+ <div class="dash-info-grid">
+ <div><span>Bulan / Tahun</span><b>${months[state.month-1]} ${year}</b></div>
+ <div><span>Jumlah KK terdaftar</span><b>${families.length} KK</b></div>
+ <div><span>Nama Paguyuban</span><b>Paguyuban Teknik Bersatu SJA2</b></div>
+ <div><span>Lokasi AFD / PT</span><b>Belum diisi</b></div>
+ <div><span>Ketua</span><b>${esc(leaders.nama_ketua||'Belum diisi')}</b></div>
+ <div><span>Sekretaris</span><b>${esc(leaders.nama_sekretaris||'Belum diisi')}</b></div>
+ <div><span>Bendahara</span><b>${esc(leaders.nama_bendahara||'Belum diisi')}</b></div>
+ </div></section>
+ <section class="panel"><h3>Filter Data Warga</h3><div class="toolbar"><select id="dashAge">${ageOptions.map(o=>`<option value="${o.v}">${o.t}</option>`).join('')}</select><select id="dashGender"><option value="all">Semua jenis kelamin</option><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select></div><div class="stats dash-stats"><div class="stat"><span>Jumlah warga sesuai filter</span><strong id="filteredCount">0</strong></div><div class="stat"><span>Laki-laki</span><strong id="filteredMale">0</strong></div><div class="stat"><span>Perempuan</span><strong id="filteredFemale">0</strong></div></div><div class="muted" id="filterDescription">Pilih kelompok usia dan jenis kelamin untuk melihat jumlah warga.</div></section>
+ <div class="stats dash-stats"><div class="stat"><span>Jumlah KK terdaftar</span><strong>${families.length}</strong></div><div class="stat"><span>Total Pengajuan Bantuan Dana (${year})</span><strong style="font-size:19px">${money(totalFunds)}</strong></div><div class="stat"><span>Fasilitas umum berstatus kurang</span><strong>${facilityMissing.length}</strong></div><div class="stat"><span>Aspek 5K2S berstatus kurang</span><strong>${scoreMissing.length}</strong></div></div>
+ <div class="grid">
+ <section class="panel"><h3>Pemeliharaan Fasilitas Umum yang Masih Kurang</h3>${facilityMissing.length?`<ul class="dash-list">${facilityMissing.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<div class="empty">Tidak ada fasilitas berstatus Kurang pada data tahun ini.</div>'}</section>
+ <section class="panel"><h3>Penilaian 5K2S yang Masih Kurang</h3>${scoreMissing.length?`<ul class="dash-list">${scoreMissing.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<div class="empty">Tidak ada aspek 5K2S berstatus Kurang pada data tahun ini.</div>'}</section>
+ </div>
+ <section class="panel"><h3>Total Pengajuan Bantuan Dana</h3><div class="money-total">${money(totalFunds)}</div><p class="muted">Akumulasi seluruh rincian bantuan dana pada laporan tahun ${year}.</p></section>`;
+ const updateDemographics=()=>{
+  const age=$('dashAge').value,gender=$('dashGender').value;
+  const filtered=people.filter(p=>ageMatch(p,age)&&(gender==='all'||p.gender===gender));
+  const male=filtered.filter(p=>p.gender==='Laki-laki').length,female=filtered.filter(p=>p.gender==='Perempuan').length;
+  $('filteredCount').textContent=filtered.length;$('filteredMale').textContent=male;$('filteredFemale').textContent=female;
+  $('filterDescription').textContent=`Menampilkan ${filtered.length} orang dari ${people.length} orang terdaftar.`;
+ };
+ $('dashAge').onchange=updateDemographics;$('dashGender').onchange=updateDemographics;updateDemographics();
+ $('applyDashPeriod').onclick=()=>{state.month=Number($('dashMonth').value);state.year=Number($('dashYear').value);renderDashboard();};
 }
 async function renderWarga(){
  const {data,error}=await db.from('paguyuban_warga').select('*').order('nama_ayah',{ascending:true});if(error)throw error;state.warga=data||[];
