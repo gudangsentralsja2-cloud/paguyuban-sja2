@@ -38,7 +38,7 @@
 .retirement-list li{padding:8px 0;border-top:1px solid var(--line);font-size:12px}
 .retirement-list b{display:block;color:var(--navy)}
 /* Data Warga: tampilkan seluruh isian teks dengan huruf kapital. */
-.warga-uppercase input:not([type=date]):not([type=number]),.warga-uppercase textarea,.warga-uppercase select,.warga-uppercase td{text-transform:uppercase}
+.warga-uppercase input:not([type=date]):not([type=number]),.warga-uppercase textarea,.warga-uppercase select,.warga-uppercase td,.warga-uppercase .child-title{text-transform:uppercase}
 @media(max-width:700px){.dash-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-topline h2{font-size:21px}.parent-columns,.retirement-grid{grid-template-columns:1fr}}
 @media(max-width:430px){.dash-info-grid{grid-template-columns:1fr}}
 
@@ -221,6 +221,13 @@ async function renderDashboard(){
 }
 async function renderWarga(){
  const {data,error}=await db.from('paguyuban_warga').select('*').order('nama_ayah',{ascending:true});if(error)throw error;state.warga=data||[];
+ // Migrasi satu kali secara idempoten: kapitalisasi seluruh teks bebas pada data warga lama.
+ // Nilai kategori/dropdown, tanggal, dan angka sengaja tidak diubah agar logika aplikasi tetap aman.
+ const upperFields=['nama_ayah','nama_suami','nama_ibu','nama_istri','tempat_lahir_suami','tempat_lahir_istri','alamat_suami','alamat_istri','alamat','nomor_rumah','keterangan'];
+ for(const person of state.warga){const patch={};for(const key of upperFields){const value=person[key];if(typeof value==='string'&&value&&value!==upperText(value))patch[key]=upperText(value);}if(Object.keys(patch).length){const upd=await db.from('paguyuban_warga').update(patch).eq('id',person.id);if(upd.error)throw upd.error;Object.assign(person,patch);}}
+ const {data:allChildren,error:childrenError}=await db.from('paguyuban_anak').select('*');if(childrenError)throw childrenError;
+ const childTextFields=['nama_anak','tempat_lahir_anak','alamat_ktp'];
+ for(const child of (allChildren||[])){const patch={};for(const key of childTextFields){const value=child[key];if(typeof value==='string'&&value&&value!==upperText(value))patch[key]=upperText(value);}if(Object.keys(patch).length){const upd=await db.from('paguyuban_anak').update(patch).eq('id',child.id);if(upd.error)throw upd.error;Object.assign(child,patch);}}
  // Perbarui angka usia tersimpan berdasarkan tanggal lahir saat admin membuka Data Warga.
  for(const person of state.warga){const patch={};if(person.tanggal_lahir_suami){const age=calculateAge(person.tanggal_lahir_suami);if(age!==null&&Number(person.usia_suami)!==age)patch.usia_suami=age;}if(person.tanggal_lahir_istri){const age=calculateAge(person.tanggal_lahir_istri);if(age!==null&&Number(person.usia_istri)!==age)patch.usia_istri=age;}if(Object.keys(patch).length){const upd=await db.from('paguyuban_warga').update(patch).eq('id',person.id);if(upd.error)throw upd.error;Object.assign(person,patch);}}
  const w=state.warga.find(x=>x.id===state.editingWarga)||{};
@@ -229,7 +236,7 @@ async function renderWarga(){
  if(!childRows.length)childRows=[{}];
  const childMarkup=childRows.map((c,i)=>childCard(c,i)).join('');
  $('mainContent').innerHTML=head('Data Warga Paguyuban','Pendataan Ayah, Ibu, dan anak warga')+
- `<section class="panel"><h3>A. Data Ayah dan Ibu</h3><form id="dataForm">
+ `<section class="panel"><h3>A. Data Ayah dan Ibu</h3><form id="dataForm" class="warga-uppercase">
  <div class="form-grid">
   ${field('tahun_data','Tahun data','select',w.tahun_data||new Date().getFullYear(),{options:Array.from({length:8},(_,i)=>Math.max(2026,new Date().getFullYear())+i).map(y=>({value:y,label:String(y)}))})}
  </div>
