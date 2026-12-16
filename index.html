@@ -25,7 +25,19 @@
 .dash-info-grid b{display:block;color:var(--navy);overflow-wrap:anywhere}
 .dash-stats{margin:12px 0}
 .dash-list{margin:0;padding-left:20px;line-height:1.9}
-@media(max-width:700px){.dash-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-topline h2{font-size:21px}}
+.parent-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:8px 0 16px}
+.parent-card{border:1px solid var(--line);border-radius:12px;padding:14px;background:#f9fbfd;min-width:0}
+.parent-card h4{margin:0 0 12px;color:var(--navy);font-size:14px}
+.parent-card .form-grid{grid-template-columns:1fr;gap:0}
+.parent-card .field{margin-bottom:10px}
+.retirement-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
+.retirement-card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px;box-shadow:var(--shadow);min-width:0}
+.retirement-card h3{margin:0 0 6px;color:var(--navy);font-size:16px}
+.retirement-count{font-size:22px;font-weight:850;color:var(--blue);margin:5px 0}
+.retirement-list{margin:10px 0 0;padding:0;list-style:none}
+.retirement-list li{padding:8px 0;border-top:1px solid var(--line);font-size:12px}
+.retirement-list b{display:block;color:var(--navy)}
+@media(max-width:700px){.dash-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-topline h2{font-size:21px}.parent-columns,.retirement-grid{grid-template-columns:1fr}}
 @media(max-width:430px){.dash-info-grid{grid-template-columns:1fr}}
 
 </style>
@@ -82,6 +94,11 @@ const months = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustu
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const val = v => v == null ? '' : String(v);
 function calculateAge(dateValue, today=new Date()){if(!dateValue)return null;const birth=new Date(String(dateValue).slice(0,10)+'T00:00:00');if(Number.isNaN(birth.getTime())||birth>today)return null;let age=today.getFullYear()-birth.getFullYear();if(today.getMonth()<birth.getMonth()||(today.getMonth()===birth.getMonth()&&today.getDate()<birth.getDate()))age--;return Math.max(0,age);}
+function addYearsSafe(dateValue,years){if(!dateValue)return null;const d=new Date(String(dateValue).slice(0,10)+'T00:00:00');if(Number.isNaN(d.getTime()))return null;const m=d.getMonth(),day=d.getDate();d.setDate(1);d.setFullYear(d.getFullYear()+years);d.setMonth(m);d.setDate(Math.min(day,new Date(d.getFullYear(),m+1,0).getDate()));return d;}
+function addMonthsSafe(dateValue,months){const d=new Date(dateValue),day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+months);d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return d;}
+function formatDateID(d){return d?d.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}):'—';}
+function countdownTo(target,today=new Date()){if(!target)return 'Tanggal lahir belum diisi';const a=new Date(today.getFullYear(),today.getMonth(),today.getDate()),b=new Date(target.getFullYear(),target.getMonth(),target.getDate());if(b<a)return 'Sudah melewati tanggal';let y=b.getFullYear()-a.getFullYear(),m=b.getMonth()-a.getMonth(),d=b.getDate()-a.getDate();if(d<0){m--;d+=new Date(b.getFullYear(),b.getMonth(),0).getDate();}if(m<0){y--;m+=12;}return `${y} tahun ${m} bulan ${d} hari lagi`;}
+
 const money = n => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(n)||0);
 const toast = msg => { let el=$('toast'); if(!el){el=document.createElement('div');el.id='toast';el.style.cssText='position:fixed;right:18px;bottom:18px;background:#102b46;color:white;padding:12px 16px;border-radius:10px;z-index:80;box-shadow:0 8px 25px #0003;max-width:calc(100% - 36px)';document.body.append(el)} el.textContent=msg;el.style.display='block';clearTimeout(window.__toastTimer);window.__toastTimer=setTimeout(()=>el.style.display='none',3200);};
 const fail = (err, fallback='Terjadi kesalahan') => {console.error(err);toast(err?.message || fallback);};
@@ -130,6 +147,15 @@ async function renderDashboard(){
   if(error)throw error;leaders=latest?.[0]||{};
  }
  const totalFunds=fundRows.reduce((s,x)=>s+Number(x.jumlah_biaya||0),0);
+ const retirementToday=new Date();
+ const retirementRows=families.map(f=>{const father=!!String(f.nama_ayah||'').trim(),name=father?f.nama_ayah:f.nama_ibu,birth=father?f.tanggal_lahir_suami:f.tanggal_lahir_istri,retirement=birth?addYearsSafe(birth,55):null,mpp=retirement?addMonthsSafe(retirement,-6):null;return{name,birth,retirement,mpp};}).filter(x=>x.name);
+ const retirementUpcoming=retirementRows.filter(x=>x.retirement).sort((a,b)=>a.retirement-b.retirement);
+ const mppUpcoming=retirementRows.filter(x=>x.mpp).sort((a,b)=>a.mpp-b.mpp);
+ const todayStart=new Date(retirementToday.getFullYear(),retirementToday.getMonth(),retirementToday.getDate());
+ const retirementDue=retirementUpcoming.filter(x=>x.retirement>=todayStart),mppDue=mppUpcoming.filter(x=>x.mpp>=todayStart);
+ const retirementList=retirementUpcoming.map(x=>`<li><b>${esc(x.name)}</b><span class="muted">Pensiun: ${formatDateID(x.retirement)} · ${countdownTo(x.retirement,retirementToday)}</span></li>`).join('');
+ const mppList=mppUpcoming.map(x=>`<li><b>${esc(x.name)}</b><span class="muted">Mulai MPP: ${formatDateID(x.mpp)} · ${countdownTo(x.mpp,retirementToday)}</span><br><span class="muted">Tanggal pensiun: ${formatDateID(x.retirement)}</span></li>`).join('');
+
  const facilityLabels={mck:'MCK',tempat_sampah:'Tempat sampah',spal:'SPAL',jemuran:'Jemuran',pos_ronda:'Pos ronda',apotik_hidup:'Apotik hidup',pagar:'Pagar',papan_nama:'Papan nama',tpsa:'TPSA'};
  const facilityMissing=[...new Set(facilities.flatMap(r=>Object.entries(facilityLabels).filter(([k])=>r[k]==='K').map(([,label])=>label)))];
  const scoreLabels={kebersihan_kerapihan:'Kebersihan dan kerapihan lingkungan rumah',fasilitas_umum:'Fasilitas umum',keasrian_lingkungan:'Keasrian lingkungan',keselamatan_lingkungan:'Keselamatan lingkungan'};
@@ -157,6 +183,10 @@ async function renderDashboard(){
  <div><span>Sekretaris</span><b>${esc(leaders.nama_sekretaris||'Belum diisi')}</b></div>
  <div><span>Bendahara</span><b>${esc(leaders.nama_bendahara||'Belum diisi')}</b></div>
  </div></section>
+ <div class="retirement-grid">
+  <section class="retirement-card"><h3>🎖️ Pensiun Kepala Keluarga</h3><div class="retirement-count">${retirementDue.length} orang belum pensiun</div><p class="muted">Dihitung saat mencapai usia 55 tahun berdasarkan tanggal lahir.</p><ul class="retirement-list">${retirementList||'<li class="muted">Belum ada tanggal lahir kepala keluarga yang dapat dihitung.</li>'}</ul></section>
+  <section class="retirement-card"><h3>📅 Masa Persiapan Pensiun (MPP)</h3><div class="retirement-count">${mppDue.length} orang menuju MPP</div><p class="muted">Tanggal MPP dihitung 6 bulan sebelum tanggal pensiun usia 55 tahun.</p><ul class="retirement-list">${mppList||'<li class="muted">Belum ada tanggal lahir kepala keluarga yang dapat dihitung.</li>'}</ul></section>
+ </div>
  <section class="panel"><h3>Filter Data Warga</h3><div class="toolbar"><select id="dashAge">${ageOptions.map(o=>`<option value="${o.v}">${o.t}</option>`).join('')}</select><select id="dashGender"><option value="all">Semua jenis kelamin</option><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select></div><div class="stats dash-stats"><div class="stat"><span>Jumlah warga sesuai filter</span><strong id="filteredCount">0</strong></div><div class="stat"><span>Laki-laki</span><strong id="filteredMale">0</strong></div><div class="stat"><span>Perempuan</span><strong id="filteredFemale">0</strong></div></div><div class="muted" id="filterDescription">Pilih kelompok usia dan jenis kelamin untuk melihat jumlah warga.</div></section>
  <div class="stats dash-stats"><div class="stat"><span>Jumlah KK terdaftar</span><strong>${families.length}</strong></div><div class="stat"><span>Total Pengajuan Bantuan Dana (${year})</span><strong style="font-size:19px">${money(totalFunds)}</strong></div><div class="stat"><span>Fasilitas umum berstatus kurang</span><strong>${facilityMissing.length}</strong></div><div class="stat"><span>Aspek 5K2S berstatus kurang</span><strong>${scoreMissing.length}</strong></div></div>
  <div class="grid">
@@ -187,18 +217,34 @@ async function renderWarga(){
  `<section class="panel"><h3>A. Data Ayah dan Ibu</h3><form id="dataForm">
  <div class="form-grid">
   ${field('tahun_data','Tahun data','select',w.tahun_data||new Date().getFullYear(),{options:Array.from({length:8},(_,i)=>Math.max(2026,new Date().getFullYear())+i).map(y=>({value:y,label:String(y)}))})}
- ${field('nama_ayah','Nama Ayah','text',w.nama_ayah)}
- ${field('status_suami','Status Ayah / Suami','select',w.status_suami,{options:['Menikah','Belum Menikah','Duda','Cerai Hidup','Cerai Mati'].map(x=>({value:x,label:x}))})}
- ${field('nama_ibu','Nama Ibu','text',w.nama_ibu)}
- ${field('status_istri','Status Ibu / Istri','select',w.status_istri,{options:['Menikah','Belum Menikah','Janda','Cerai Hidup','Cerai Mati'].map(x=>({value:x,label:x}))})}
- ${field('golongan_darah_suami','Golongan Darah Ayah / Suami','select',w.golongan_darah_suami,{options:['A','B','AB','O','Tidak tahu'].map(x=>({value:x,label:x}))})}
- ${field('golongan_darah_istri','Golongan Darah Ibu / Istri','select',w.golongan_darah_istri,{options:['A','B','AB','O','Tidak tahu'].map(x=>({value:x,label:x}))})}
- ${field('agama_suami','Agama Suami / Bujang','select',w.agama_suami,{options:['Islam','Kristen','Katolik','Hindu','Buddha','Konghucu','Lainnya'].map(x=>({value:x,label:x}))})}
- ${field('agama_istri','Agama Istri / Bujang','select',w.agama_istri,{options:['Islam','Kristen','Katolik','Hindu','Buddha','Konghucu','Lainnya'].map(x=>({value:x,label:x}))})}
- ${field('jumlah_anggota_keluarga','Jumlah anggota keluarga','number',w.jumlah_anggota_keluarga)}
- ${field('alamat','Alamat','text',w.alamat)}
- ${field('nomor_rumah','Nomor rumah','text',w.nomor_rumah)}
- ${field('keterangan','Keterangan','textarea',w.keterangan,{span:true})}
+ </div>
+ <div class="parent-columns">
+  <div class="parent-card"><h4>Data Suami / Ayah</h4><div class="form-grid">
+   ${field('nama_ayah','Nama suami / Ayah','text',w.nama_ayah||w.nama_suami)}
+   ${field('tempat_lahir_suami','Tempat lahir','text',w.tempat_lahir_suami)}
+   ${field('tanggal_lahir_suami','Tanggal lahir','date',w.tanggal_lahir_suami,{id:'tanggal_lahir_suami'})}
+   ${field('usia_suami','Umur (tahun)','number',w.tanggal_lahir_suami?calculateAge(w.tanggal_lahir_suami):w.usia_suami,{id:'usia_suami'})}
+   ${field('status_suami','Status perkawinan','select',w.status_suami,{options:['Menikah','Belum Menikah','Duda','Cerai Hidup','Cerai Mati'].map(x=>({value:x,label:x}))})}
+   ${field('golongan_darah_suami','Golongan darah','select',w.golongan_darah_suami,{options:['A','B','AB','O','Tidak tahu'].map(x=>({value:x,label:x}))})}
+   ${field('agama_suami','Agama','select',w.agama_suami,{options:['Islam','Kristen','Katolik','Hindu','Buddha','Konghucu','Lainnya'].map(x=>({value:x,label:x}))})}
+   ${field('alamat_suami','Alamat suami','textarea',w.alamat_suami)}
+  </div></div>
+  <div class="parent-card"><h4>Data Istri / Ibu</h4><div class="form-grid">
+   ${field('nama_ibu','Nama istri / Ibu','text',w.nama_ibu||w.nama_istri)}
+   ${field('tempat_lahir_istri','Tempat lahir','text',w.tempat_lahir_istri)}
+   ${field('tanggal_lahir_istri','Tanggal lahir','date',w.tanggal_lahir_istri,{id:'tanggal_lahir_istri'})}
+   ${field('usia_istri','Umur (tahun)','number',w.tanggal_lahir_istri?calculateAge(w.tanggal_lahir_istri):w.usia_istri,{id:'usia_istri'})}
+   ${field('status_istri','Status perkawinan','select',w.status_istri,{options:['Menikah','Belum Menikah','Janda','Cerai Hidup','Cerai Mati'].map(x=>({value:x,label:x}))})}
+   ${field('golongan_darah_istri','Golongan darah','select',w.golongan_darah_istri,{options:['A','B','AB','O','Tidak tahu'].map(x=>({value:x,label:x}))})}
+   ${field('agama_istri','Agama','select',w.agama_istri,{options:['Islam','Kristen','Katolik','Hindu','Buddha','Konghucu','Lainnya'].map(x=>({value:x,label:x}))})}
+   ${field('alamat_istri','Alamat istri','textarea',w.alamat_istri)}
+  </div></div>
+ </div>
+ <div class="form-grid">
+  ${field('jumlah_anggota_keluarga','Jumlah anggota keluarga','number',w.jumlah_anggota_keluarga)}
+  ${field('alamat','Alamat keluarga','text',w.alamat)}
+  ${field('nomor_rumah','Nomor rumah','text',w.nomor_rumah)}
+  ${field('keterangan','Keterangan','textarea',w.keterangan,{span:true})}
  </div>
  <div class="panel" style="background:#f8fbfd;box-shadow:none;margin:8px 0 14px">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">B. Data Anak</h3><button class="btn secondary small" type="button" id="addChild">＋ Tambah Anak</button></div>
@@ -207,16 +253,19 @@ async function renderWarga(){
  </div>
  <div class="actions"><button class="btn" type="submit">${state.editingWarga?'Perbarui data keluarga':'Simpan data keluarga'}</button>${state.editingWarga?'<button class="btn secondary" type="button" id="cancelEdit">Batal</button>':''}</div>
  </form></section>`;
- $('mainContent').insertAdjacentHTML('beforeend',`<section class="panel"><h3>Daftar Warga (${state.warga.length})</h3><div class="toolbar"><input id="searchWarga" placeholder="Cari nama Ayah atau Ibu..."><select id="filterWargaYear"><option value="">Semua tahun</option>${[...new Set(state.warga.map(x=>x.tahun_data).filter(Boolean))].sort((a,b)=>b-a).map(y=>`<option>${esc(y)}</option>`).join('')}</select></div><div class="table-wrap"><table><thead><tr><th>Tahun</th><th>Nama Ayah</th><th>Status Ayah</th><th>Nama Ibu</th><th>Status Ibu</th><th>Gol. Darah Ayah</th><th>Gol. Darah Ibu</th><th>Agama Suami</th><th>Agama Istri</th><th>Jumlah anggota</th><th>Alamat / No. rumah</th><th>Aksi</th></tr></thead><tbody id="wargaRows">${wargaRows(state.warga)}</tbody></table></div></section>`);
+ $('mainContent').insertAdjacentHTML('beforeend',`<section class="panel"><h3>Daftar Warga (${state.warga.length})</h3><div class="toolbar"><input id="searchWarga" placeholder="Cari nama Ayah atau Ibu..."><select id="filterWargaYear"><option value="">Semua tahun</option>${[...new Set(state.warga.map(x=>x.tahun_data).filter(Boolean))].sort((a,b)=>b-a).map(y=>`<option>${esc(y)}</option>`).join('')}</select></div><div class="table-wrap"><table><thead><tr><th>Tahun</th><th>Nama Ayah</th><th>Umur Ayah</th><th>Status Ayah</th><th>Nama Ibu</th><th>Umur Ibu</th><th>Status Ibu</th><th>Gol. Darah Ayah</th><th>Gol. Darah Ibu</th><th>Agama Suami</th><th>Agama Istri</th><th>Jumlah anggota</th><th>Alamat / No. rumah</th><th>Aksi</th></tr></thead><tbody id="wargaRows">${wargaRows(state.warga)}</tbody></table></div></section>`);
  $('addChild').onclick=()=>{const list=$('childrenList');const idx=list.querySelectorAll('.child-card').length;list.insertAdjacentHTML('beforeend',childCard({},idx));};
+ const syncAdminAge=dateInput=>{const target=dateInput.name==='tanggal_lahir_suami'?'usia_suami':dateInput.name==='tanggal_lahir_istri'?'usia_istri':'umur_anak';const box=dateInput.closest('.parent-card')||dateInput.closest('.child-card');const ageInput=box?.querySelector(`[name="${target}"]`);if(ageInput)ageInput.value=calculateAge(dateInput.value)??'';};
+ $('dataForm').addEventListener('input',e=>{if(e.target.name?.startsWith('tanggal_lahir_'))syncAdminAge(e.target);});
+ $('dataForm').addEventListener('change',e=>{if(e.target.name?.startsWith('tanggal_lahir_'))syncAdminAge(e.target);});
  $('childrenList').addEventListener('click',e=>{const b=e.target.closest('[data-remove-child]');if(!b)return;const cards=[...$('childrenList').querySelectorAll('.child-card')];if(cards.length===1){cards[0].querySelectorAll('input,select').forEach(el=>el.value='');return;}b.closest('.child-card').remove();renumberChildren();});
  $('dataForm').onsubmit=async e=>{e.preventDefault();try{
-  const fd=new FormData(e.currentTarget);const payload={};['tahun_data','nama_ayah','status_suami','nama_ibu','status_istri','golongan_darah_suami','golongan_darah_istri','agama_suami','agama_istri','jumlah_anggota_keluarga','alamat','nomor_rumah','keterangan'].forEach(k=>{const v=fd.get(k);payload[k]=v===''?null:v;});
-  payload.jumlah_anggota_keluarga=payload.jumlah_anggota_keluarga==null?null:Number(payload.jumlah_anggota_keluarga);payload.tahun_data=payload.tahun_data==null?new Date().getFullYear():Number(payload.tahun_data);
+  const fd=new FormData(e.currentTarget);const payload={};['tahun_data','nama_ayah','tempat_lahir_suami','tanggal_lahir_suami','usia_suami','status_suami','golongan_darah_suami','agama_suami','alamat_suami','nama_ibu','tempat_lahir_istri','tanggal_lahir_istri','usia_istri','status_istri','golongan_darah_istri','agama_istri','alamat_istri','jumlah_anggota_keluarga','alamat','nomor_rumah','keterangan'].forEach(k=>{const v=fd.get(k);payload[k]=v===''?null:v;});
+  payload.jumlah_anggota_keluarga=payload.jumlah_anggota_keluarga==null?null:Number(payload.jumlah_anggota_keluarga);payload.tahun_data=payload.tahun_data==null?new Date().getFullYear():Number(payload.tahun_data);payload.nama_suami=payload.nama_ayah;payload.nama_istri=payload.nama_ibu;
   let familyId=state.editingWarga;
   if(familyId){const {error}=await db.from('paguyuban_warga').update(payload).eq('id',familyId);if(error)throw error;}
   else{const {data,error}=await db.from('paguyuban_warga').insert(payload).select('id').single();if(error)throw error;familyId=data.id;}
-  const cards=[...$('childrenList').querySelectorAll('.child-card')];const kids=cards.map((card,i)=>{const get=n=>card.querySelector(`[name="${n}"]`)?.value?.trim()||null;return {warga_id:familyId,urutan:i+1,nama_anak:get('nama_anak'),umur_anak:get('umur_anak')?Number(get('umur_anak')):null,jenis_kelamin:get('jenis_kelamin'),pendidikan:get('pendidikan'),golongan_darah:get('golongan_darah'),agama:get('agama'),alamat_ktp:get('alamat_ktp')};}).filter(k=>k.nama_anak||k.umur_anak!==null||k.jenis_kelamin||k.pendidikan);
+  const cards=[...$('childrenList').querySelectorAll('.child-card')];const kids=cards.map((card,i)=>{const get=n=>card.querySelector(`[name="${n}"]`)?.value?.trim()||null;return {warga_id:familyId,urutan:i+1,nama_anak:get('nama_anak'),tempat_lahir_anak:get('tempat_lahir_anak'),tanggal_lahir_anak:get('tanggal_lahir_anak'),umur_anak:get('tanggal_lahir_anak')?calculateAge(get('tanggal_lahir_anak')):(get('umur_anak')?Number(get('umur_anak')):null),jenis_kelamin:get('jenis_kelamin'),pendidikan:get('pendidikan'),golongan_darah:get('golongan_darah'),agama:get('agama'),alamat_ktp:get('alamat_ktp')};}).filter(k=>k.nama_anak||k.umur_anak!==null||k.jenis_kelamin||k.pendidikan||k.tanggal_lahir_anak);
   const {error:delError}=await db.from('paguyuban_anak').delete().eq('warga_id',familyId);if(delError)throw delError;
   if(kids.length){const {error:insError}=await db.from('paguyuban_anak').insert(kids);if(insError)throw insError;}
   state.editingWarga=null;toast('Data keluarga dan anak berhasil disimpan.');renderWarga();
@@ -225,9 +274,9 @@ async function renderWarga(){
  const applyWargaFilter=()=>{const q=$('searchWarga').value.toLowerCase(),y=$('filterWargaYear').value;$('wargaRows').innerHTML=wargaRows(state.warga.filter(w=>(!q||JSON.stringify(w).toLowerCase().includes(q))&&(!y||String(w.tahun_data)===y)))};$('searchWarga').oninput=applyWargaFilter;$('filterWargaYear').onchange=applyWargaFilter;
  $('wargaRows').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.edit){state.editingWarga=b.dataset.edit;renderWarga();}if(b.dataset.delete){if(!confirm('Hapus data keluarga ini beserta seluruh data anaknya?'))return;const {error}=await db.from('paguyuban_warga').delete().eq('id',b.dataset.delete);if(error)return fail(error);toast('Data keluarga dihapus.');renderWarga();}});
 }
-function childCard(c,i){return `<div class="child-card" style="border:1px solid var(--line);background:white;border-radius:10px;padding:13px;margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b class="child-title">Anak ${i+1}</b><button type="button" class="btn danger small" data-remove-child="1">Hapus</button></div><div class="form-grid">${field('nama_anak','Nama anak','text',c.nama_anak,{id:'nama_anak_'+i})}${field('umur_anak','Umur (tahun)','number',c.umur_anak,{id:'umur_anak_'+i})}${field('jenis_kelamin','Jenis kelamin','select',c.jenis_kelamin,{id:'jenis_kelamin_'+i,options:[{value:'Laki-laki',label:'Laki-laki'},{value:'Perempuan',label:'Perempuan'}]})}${field('pendidikan','Pendidikan','select',c.pendidikan,{id:'pendidikan_'+i,options:[...new Set(['Belum Sekolah','PAUD','TK','SD','SMP','SMA/SMK','Mahasiswa',...(c.pendidikan?[c.pendidikan]:[])])].map(x=>({value:x,label:x}))})}${field('golongan_darah','Golongan darah','select',c.golongan_darah,{id:'golongan_darah_'+i,options:['A','B','AB','O','Tidak tahu'].map(x=>({value:x,label:x}))})}${field('agama','Agama','select',c.agama,{id:'agama_'+i,options:['Islam','Kristen','Katolik','Hindu','Buddha','Konghucu','Lainnya'].map(x=>({value:x,label:x}))})}</div></div>`}
+function childCard(c,i){return `<div class="child-card" style="border:1px solid var(--line);background:white;border-radius:10px;padding:13px;margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b class="child-title">Anak ${i+1}</b><button type="button" class="btn danger small" data-remove-child="1">Hapus</button></div><div class="form-grid">${field('nama_anak','Nama anak','text',c.nama_anak,{id:'nama_anak_'+i})}${field('tempat_lahir_anak','Tempat lahir','text',c.tempat_lahir_anak,{id:'tempat_lahir_anak_'+i})}${field('tanggal_lahir_anak','Tanggal lahir','date',c.tanggal_lahir_anak,{id:'tanggal_lahir_anak_'+i})}${field('umur_anak','Umur (tahun)','number',c.tanggal_lahir_anak?calculateAge(c.tanggal_lahir_anak):c.umur_anak,{id:'umur_anak_'+i})}${field('jenis_kelamin','Jenis kelamin','select',c.jenis_kelamin,{id:'jenis_kelamin_'+i,options:[{value:'Laki-laki',label:'Laki-laki'},{value:'Perempuan',label:'Perempuan'}]})}${field('pendidikan','Pendidikan','select',c.pendidikan,{id:'pendidikan_'+i,options:[...new Set(['Belum Sekolah','PAUD','TK','SD','SMP','SMA/SMK','Mahasiswa',...(c.pendidikan?[c.pendidikan]:[])])].map(x=>({value:x,label:x}))})}${field('golongan_darah','Golongan darah','select',c.golongan_darah,{id:'golongan_darah_'+i,options:['A','B','AB','O','Tidak tahu'].map(x=>({value:x,label:x}))})}${field('agama','Agama','select',c.agama,{id:'agama_'+i,options:['Islam','Kristen','Katolik','Hindu','Buddha','Konghucu','Lainnya'].map(x=>({value:x,label:x}))})}</div></div>`}
 function renumberChildren(){document.querySelectorAll('#childrenList .child-card').forEach((c,i)=>{const t=c.querySelector('.child-title');if(t)t.textContent='Anak '+(i+1);});}
-function wargaRows(rows){return rows.length?rows.map(w=>`<tr><td>${esc(w.tahun_data||'—')}</td><td>${esc(w.nama_ayah||'—')}</td><td>${esc(w.status_suami||'—')}</td><td>${esc(w.nama_ibu||'—')}</td><td>${esc(w.status_istri||'—')}</td><td>${esc(w.golongan_darah_suami||'—')}</td><td>${esc(w.golongan_darah_istri||'—')}</td><td>${esc(w.agama_suami||'—')}</td><td>${esc(w.agama_istri||'—')}</td><td>${esc(w.jumlah_anggota_keluarga??'—')}</td><td>${esc([w.alamat,w.nomor_rumah].filter(Boolean).join(' / ')||'—')}</td><td><button class="btn small secondary" data-edit="${w.id}">Edit</button> <button class="btn small danger" data-delete="${w.id}">Hapus</button></td></tr>`).join(''):'<tr><td colspan="12" class="empty">Belum ada data warga.</td></tr>'}
+function wargaRows(rows){return rows.length?rows.map(w=>`<tr><td>${esc(w.tahun_data||'—')}</td><td>${esc(w.nama_ayah||'—')}</td><td>${w.tanggal_lahir_suami?calculateAge(w.tanggal_lahir_suami)+' tahun':(w.usia_suami?esc(w.usia_suami)+' tahun':'—')}</td><td>${esc(w.status_suami||'—')}</td><td>${esc(w.nama_ibu||'—')}</td><td>${w.tanggal_lahir_istri?calculateAge(w.tanggal_lahir_istri)+' tahun':(w.usia_istri?esc(w.usia_istri)+' tahun':'—')}</td><td>${esc(w.status_istri||'—')}</td><td>${esc(w.golongan_darah_suami||'—')}</td><td>${esc(w.golongan_darah_istri||'—')}</td><td>${esc(w.agama_suami||'—')}</td><td>${esc(w.agama_istri||'—')}</td><td>${esc(w.jumlah_anggota_keluarga??'—')}</td><td>${esc([w.alamat,w.nomor_rumah].filter(Boolean).join(' / ')||'—')}</td><td><button class="btn small secondary" data-edit="${w.id}">Edit</button> <button class="btn small danger" data-delete="${w.id}">Hapus</button></td></tr>`).join(''):'<tr><td colspan="14" class="empty">Belum ada data warga.</td></tr>'}
 async function renderPengajuanWarga(){
  const {data,error}=await db.from('paguyuban_pengajuan_warga').select('*').order('created_at',{ascending:false});if(error)throw error;
  const rows=data||[];const ids=rows.map(x=>x.id);let kids=[];if(ids.length){const r=await db.from('paguyuban_pengajuan_anak').select('*').in('pengajuan_id',ids).order('urutan');if(r.error)throw r.error;kids=r.data||[];}
@@ -243,7 +292,7 @@ async function renderPengajuanWarga(){
   if(!confirm(`Setujui dan masukkan data ini ke Data Warga tahun ${req.tahun_data}?`))return;
   try{const children=kids.filter(k=>String(k.pengajuan_id)===String(id));const payload={nama_warga:req.nama_suami||req.nama_istri,nama_ayah:req.nama_suami||null,status_suami:req.status_suami||null,nama_ibu:req.nama_istri||null,status_istri:req.status_istri||null,jumlah_anggota_keluarga:(req.nama_suami?1:0)+(req.nama_istri?1:0)+children.length,alamat:req.alamat_suami||req.alamat_istri||null,nomor_rumah:null,keterangan:req.catatan||'Disetujui dari pengajuan publik.',tahun_data:req.tahun_data,nama_suami:req.nama_suami, tempat_lahir_suami:req.tempat_lahir_suami,tanggal_lahir_suami:req.tanggal_lahir_suami,usia_suami:calculateAge(req.tanggal_lahir_suami),status_suami:req.status_suami,golongan_darah_suami:req.golongan_darah_suami,agama_suami:req.agama_suami,alamat_suami:req.alamat_suami,nama_istri:req.nama_istri,tempat_lahir_istri:req.tempat_lahir_istri,tanggal_lahir_istri:req.tanggal_lahir_istri,usia_istri:calculateAge(req.tanggal_lahir_istri),status_istri:req.status_istri,golongan_darah_istri:req.golongan_darah_istri,agama_istri:req.agama_istri,alamat_istri:req.alamat_istri};
    const ins=await db.from('paguyuban_warga').insert(payload).select('id').single();if(ins.error)throw ins.error;
-   if(children.length){const childPayload=children.map(k=>({warga_id:ins.data.id,urutan:k.urutan,nama_anak:k.nama_anak,tempat_lahir_anak:k.tempat_lahir_anak,tanggal_lahir_anak:k.tanggal_lahir_anak,umur_anak:calculateAge(k.tanggal_lahir_anak),jenis_kelamin:k.jenis_kelamin,pendidikan:k.pendidikan,golongan_darah:k.golongan_darah,agama:k.agama,alamat_ktp:k.alamat_ktp}));const cr=await db.from('paguyuban_anak').insert(childPayload);if(cr.error){await db.from('paguyuban_warga').delete().eq('id',ins.data.id);throw cr.error;}}
+   if(children.length){const childPayload=children.map(k=>({warga_id:ins.data.id,urutan:k.urutan,nama_anak:k.nama_anak,tempat_lahir_anak:k.tempat_lahir_anak,tanggal_lahir_anak:k.tanggal_lahir_anak,umur_anak:k.tanggal_lahir_anak?calculateAge(k.tanggal_lahir_anak):(k.usia_anak??null),jenis_kelamin:k.jenis_kelamin,pendidikan:k.pendidikan,golongan_darah:k.golongan_darah,agama:k.agama,alamat_ktp:k.alamat_ktp}));const cr=await db.from('paguyuban_anak').insert(childPayload);if(cr.error){await db.from('paguyuban_warga').delete().eq('id',ins.data.id);throw cr.error;}}
    const up=await db.from('paguyuban_pengajuan_warga').update({status_pengajuan:'Disetujui',approved_at:new Date().toISOString(),approved_by:(await db.auth.getUser()).data.user?.id||null,warga_id:ins.data.id}).eq('id',id);if(up.error)throw up.error;toast('Pengajuan disetujui dan masuk ke Data Warga.');renderPengajuanWarga();
   }catch(err){fail(err,'Gagal menyetujui pengajuan. Pastikan SQL tambahan sudah dijalankan.');}
  });
