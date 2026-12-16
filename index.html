@@ -89,7 +89,7 @@ const SUPABASE_URL = 'https://tuzpuskopxdszkvzpwng.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_JRvWacUc17kh9AchItjzcQ_WTUv_CXp';
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
-const state = {page:'dashboard', report:null, warga:[], bantuan:[], inventaris:[], editingWarga:null, editingInventaris:null, month:new Date().getMonth()+1, year:new Date().getFullYear()};
+const state = {page:'dashboard', report:null, warga:[], bantuan:[], inventaris:[], editingWarga:null, editingInventaris:null, retirementHeadId:'', month:new Date().getMonth()+1, year:new Date().getFullYear()};
 const months = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const val = v => v == null ? '' : String(v);
@@ -148,13 +148,23 @@ async function renderDashboard(){
  }
  const totalFunds=fundRows.reduce((s,x)=>s+Number(x.jumlah_biaya||0),0);
  const retirementToday=new Date();
- const retirementRows=families.map(f=>{const father=!!String(f.nama_ayah||'').trim(),name=father?f.nama_ayah:f.nama_ibu,birth=father?f.tanggal_lahir_suami:f.tanggal_lahir_istri,retirement=birth?addYearsSafe(birth,55):null,mpp=retirement?addMonthsSafe(retirement,-6):null;return{name,birth,retirement,mpp};}).filter(x=>x.name);
+ const retirementRows=families.map(f=>{
+  const father=!!String(f.nama_ayah||'').trim(),mother=!!String(f.nama_ibu||'').trim();
+  // Jika hanya satu orang terdaftar (bujang/duda/janda), orang tersebut otomatis menjadi kepala keluarga.
+  // Jika pasangan tercatat, kepala keluarga default adalah suami/ayah.
+  const useFather=father;
+  const name=useFather?f.nama_ayah:f.nama_ibu;
+  const birth=useFather?f.tanggal_lahir_suami:f.tanggal_lahir_istri;
+  const retirement=birth?addYearsSafe(birth,55):null,mpp=retirement?addMonthsSafe(retirement,-6):null;
+  return{name,birth,retirement,mpp,familyId:f.id};
+ }).filter(x=>x.name);
  const retirementUpcoming=retirementRows.filter(x=>x.retirement).sort((a,b)=>a.retirement-b.retirement);
  const mppUpcoming=retirementRows.filter(x=>x.mpp).sort((a,b)=>a.mpp-b.mpp);
- const todayStart=new Date(retirementToday.getFullYear(),retirementToday.getMonth(),retirementToday.getDate());
- const retirementDue=retirementUpcoming.filter(x=>x.retirement>=todayStart),mppDue=mppUpcoming.filter(x=>x.mpp>=todayStart);
- const retirementList=retirementUpcoming.map(x=>`<li><b>${esc(x.name)}</b><span class="muted">Pensiun: ${formatDateID(x.retirement)} · ${countdownTo(x.retirement,retirementToday)}</span></li>`).join('');
- const mppList=mppUpcoming.map(x=>`<li><b>${esc(x.name)}</b><span class="muted">Mulai MPP: ${formatDateID(x.mpp)} · ${countdownTo(x.mpp,retirementToday)}</span><br><span class="muted">Tanggal pensiun: ${formatDateID(x.retirement)}</span></li>`).join('');
+ const selectedHeadId=state.retirementHeadId||'';
+ const selectedRetirement=retirementUpcoming.find(x=>String(x.familyId)===String(selectedHeadId));
+ const selectedMpp=mppUpcoming.find(x=>String(x.familyId)===String(selectedHeadId));
+ const retirementList=selectedRetirement?`<li><b>${esc(selectedRetirement.name)}</b><span class="muted">Pensiun: ${formatDateID(selectedRetirement.retirement)} · ${countdownTo(selectedRetirement.retirement,retirementToday)}</span></li>`:'<li class="muted">Pilih kepala keluarga yang memiliki tanggal lahir untuk melihat perhitungan pensiun.</li>';
+ const mppList=selectedMpp?`<li><b>${esc(selectedMpp.name)}</b><span class="muted">Mulai MPP: ${formatDateID(selectedMpp.mpp)} · ${countdownTo(selectedMpp.mpp,retirementToday)}</span><br><span class="muted">Tanggal pensiun: ${formatDateID(selectedMpp.retirement)}</span></li>`:'<li class="muted">Pilih kepala keluarga yang memiliki tanggal lahir untuk melihat perhitungan MPP.</li>';
 
  const facilityLabels={mck:'MCK',tempat_sampah:'Tempat sampah',spal:'SPAL',jemuran:'Jemuran',pos_ronda:'Pos ronda',apotik_hidup:'Apotik hidup',pagar:'Pagar',papan_nama:'Papan nama',tpsa:'TPSA'};
  const facilityMissing=[...new Set(facilities.flatMap(r=>Object.entries(facilityLabels).filter(([k])=>r[k]==='K').map(([,label])=>label)))];
@@ -183,9 +193,10 @@ async function renderDashboard(){
  <div><span>Sekretaris</span><b>${esc(leaders.nama_sekretaris||'Belum diisi')}</b></div>
  <div><span>Bendahara</span><b>${esc(leaders.nama_bendahara||'Belum diisi')}</b></div>
  </div></section>
+ <section class="panel"><h3>Filter Kepala Keluarga — Pensiun dan MPP</h3><div class="toolbar"><select id="retirementHeadFilter" style="min-width:min(100%,320px)"><option value="">Pilih nama kepala keluarga</option>${families.map(f=>{const isFather=!!String(f.nama_ayah||'').trim();const nm=isFather?f.nama_ayah:f.nama_ibu;return `<option value="${esc(f.id)}">${esc(nm||'Tanpa nama')}</option>`;}).join('')}</select></div><p class="muted" style="font-size:12px;margin:0">Warga yang tercatat sendiri tanpa pasangan otomatis dihitung sebagai kepala keluarga. Jika sudah menikah, lengkapi data pasangan dan anak pada menu Data Warga.</p></section>
  <div class="retirement-grid">
-  <section class="retirement-card"><h3>🎖️ Pensiun Kepala Keluarga</h3><div class="retirement-count">${retirementDue.length} orang belum pensiun</div><p class="muted">Dihitung saat mencapai usia 55 tahun berdasarkan tanggal lahir.</p><ul class="retirement-list">${retirementList||'<li class="muted">Belum ada tanggal lahir kepala keluarga yang dapat dihitung.</li>'}</ul></section>
-  <section class="retirement-card"><h3>📅 Masa Persiapan Pensiun (MPP)</h3><div class="retirement-count">${mppDue.length} orang menuju MPP</div><p class="muted">Tanggal MPP dihitung 6 bulan sebelum tanggal pensiun usia 55 tahun.</p><ul class="retirement-list">${mppList||'<li class="muted">Belum ada tanggal lahir kepala keluarga yang dapat dihitung.</li>'}</ul></section>
+  <section class="retirement-card"><h3>🎖️ Pensiun Kepala Keluarga</h3><p class="muted">Dihitung saat mencapai usia 55 tahun berdasarkan tanggal lahir.</p><ul class="retirement-list">${retirementList}</ul></section>
+  <section class="retirement-card"><h3>📅 Masa Persiapan Pensiun (MPP)</h3><p class="muted">Tanggal MPP dihitung 6 bulan sebelum tanggal pensiun usia 55 tahun.</p><ul class="retirement-list">${mppList}</ul></section>
  </div>
  <section class="panel"><h3>Filter Data Warga</h3><div class="toolbar"><select id="dashAge">${ageOptions.map(o=>`<option value="${o.v}">${o.t}</option>`).join('')}</select><select id="dashGender"><option value="all">Semua jenis kelamin</option><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select></div><div class="stats dash-stats"><div class="stat"><span>Jumlah warga sesuai filter</span><strong id="filteredCount">0</strong></div><div class="stat"><span>Laki-laki</span><strong id="filteredMale">0</strong></div><div class="stat"><span>Perempuan</span><strong id="filteredFemale">0</strong></div></div><div class="muted" id="filterDescription">Pilih kelompok usia dan jenis kelamin untuk melihat jumlah warga.</div></section>
  <div class="stats dash-stats"><div class="stat"><span>Jumlah KK terdaftar</span><strong>${families.length}</strong></div><div class="stat"><span>Total Pengajuan Bantuan Dana (${year})</span><strong style="font-size:19px">${money(totalFunds)}</strong></div><div class="stat"><span>Fasilitas umum berstatus kurang</span><strong>${facilityMissing.length}</strong></div><div class="stat"><span>Aspek 5K2S berstatus kurang</span><strong>${scoreMissing.length}</strong></div></div>
@@ -202,6 +213,7 @@ async function renderDashboard(){
   $('filterDescription').textContent=`Menampilkan ${filtered.length} orang dari ${people.length} orang terdaftar.`;
  };
  $('dashAge').onchange=updateDemographics;$('dashGender').onchange=updateDemographics;updateDemographics();
+ $('retirementHeadFilter').value=state.retirementHeadId;$('retirementHeadFilter').onchange=()=>{state.retirementHeadId=$('retirementHeadFilter').value;renderDashboard();};
  $('applyDashPeriod').onclick=()=>{state.month=Number($('dashMonth').value);state.year=Number($('dashYear').value);renderDashboard();};
 }
 async function renderWarga(){
@@ -280,15 +292,36 @@ function wargaRows(rows){return rows.length?rows.map(w=>`<tr><td>${esc(w.tahun_d
 async function renderPengajuanWarga(){
  const {data,error}=await db.from('paguyuban_pengajuan_warga').select('*').order('created_at',{ascending:false});if(error)throw error;
  const rows=data||[];const ids=rows.map(x=>x.id);let kids=[];if(ids.length){const r=await db.from('paguyuban_pengajuan_anak').select('*').in('pengajuan_id',ids).order('urutan');if(r.error)throw r.error;kids=r.data||[];}
+ const [wr,ar]=await Promise.all([db.from('paguyuban_warga').select('id,nama_ayah,nama_ibu'),db.from('paguyuban_anak').select('warga_id,nama_anak')]);
+ if(wr.error)throw wr.error;if(ar.error)throw ar.error;
+ const normalizeName=n=>String(n||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+ const knownNames=[];
+ (wr.data||[]).forEach(w=>{[w.nama_ayah,w.nama_ibu].filter(Boolean).forEach(n=>knownNames.push({name:n,source:'Data Warga'}));});
+ (ar.data||[]).forEach(c=>{if(c.nama_anak)knownNames.push({name:c.nama_anak,source:'Data Anak'});});
+ const duplicateMap={};
+ rows.forEach(req=>{
+  if(req.status_pengajuan==='Ditolak'||req.status_pengajuan==='Disetujui')return;
+  const names=[req.nama_suami,req.nama_istri,...kids.filter(k=>String(k.pengajuan_id)===String(req.id)).map(k=>k.nama_anak)].filter(Boolean);
+  const duplicates=[],seenRequestNames=new Set();
+  names.forEach(n=>{const nn=normalizeName(n);if(!nn)return;
+   if(seenRequestNames.has(nn)){duplicates.push(n);return;}seenRequestNames.add(nn);
+   const found=knownNames.find(x=>normalizeName(x.name)===nn);
+   const otherReq=rows.find(other=>String(other.id)!==String(req.id)&&other.status_pengajuan!=='Ditolak'&&[other.nama_suami,other.nama_istri].some(v=>normalizeName(v)===nn));
+   const otherKid=kids.find(k=>String(k.pengajuan_id)!==String(req.id)&&normalizeName(k.nama_anak)===nn&&rows.some(r=>String(r.id)===String(k.pengajuan_id)&&r.status_pengajuan!=='Ditolak'));
+   if(found||otherReq||otherKid)duplicates.push(n);
+  });
+  if(duplicates.length)duplicateMap[req.id]=[...new Set(duplicates)];
+ });
  const years=[...new Set(rows.map(x=>x.tahun_data).filter(Boolean))].sort((a,b)=>b-a);
  $('mainContent').innerHTML=head('Pengajuan Data Warga','Periksa data yang dikirim melalui tautan publik sebelum dimasukkan ke Data Warga')+
  `<section class="panel"><h3>Tautan input untuk warga</h3><p class="muted">Bagikan tautan ini agar warga mengisi data sendiri. Data masuk ke daftar pengajuan dan belum menjadi data warga sampai disetujui admin.</p><div class="actions"><input style="flex:1;min-width:220px" readonly value="${esc(location.origin+location.pathname+'?input-warga=1')}" id="publicWargaUrl"><button class="btn secondary" id="copyWargaUrl">Salin tautan</button></div></section>
- <section class="panel"><h3>Daftar pengajuan (${rows.length})</h3><div class="toolbar"><select id="filterPengajuanStatus"><option value="">Semua status</option><option value="Menunggu">Menunggu</option><option value="Disetujui">Disetujui</option><option value="Ditolak">Ditolak</option></select><select id="filterPengajuanYear"><option value="">Semua tahun</option>${years.map(y=>`<option>${y}</option>`).join('')}</select></div><div class="table-wrap"><table><thead><tr><th>Tahun</th><th>Nama Suami / Bujang</th><th>Nama Istri / Bujang</th><th>Jumlah Anak</th><th>Tanggal Masuk</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="pengajuanRows">${pengajuanRows(rows,kids)}</tbody></table></div></section>`;
+ <section class="panel"><h3>Daftar pengajuan (${rows.length})</h3>${Object.keys(duplicateMap).length?`<div class="notice" style="background:#fff2e8;color:#8a4315"><b>Perhatian:</b> ditemukan ${Object.keys(duplicateMap).length} pengajuan dengan nama yang sama seperti data warga/anak atau pengajuan lain. Periksa tanda ⚠️ sebelum menyetujui.</div>`:''}<div class="toolbar"><select id="filterPengajuanStatus"><option value="">Semua status</option><option value="Menunggu">Menunggu</option><option value="Disetujui">Disetujui</option><option value="Ditolak">Ditolak</option></select><select id="filterPengajuanYear"><option value="">Semua tahun</option>${years.map(y=>`<option>${y}</option>`).join('')}</select></div><div class="table-wrap"><table><thead><tr><th>Tahun</th><th>Nama Suami / Bujang</th><th>Nama Istri / Bujang</th><th>Jumlah Anak</th><th>Tanggal Masuk</th><th>Status / Peringatan</th><th>Aksi</th></tr></thead><tbody id="pengajuanRows">${pengajuanRows(rows,kids,duplicateMap)}</tbody></table></div></section>`;
  $('copyWargaUrl').onclick=async()=>{try{await navigator.clipboard.writeText($('publicWargaUrl').value);toast('Tautan berhasil disalin.')}catch(e){$('publicWargaUrl').select();toast('Silakan salin tautan yang sudah dipilih.')}};
- const apply=()=>{const st=$('filterPengajuanStatus').value,y=$('filterPengajuanYear').value;const filtered=rows.filter(x=>(!st||x.status_pengajuan===st)&&(!y||String(x.tahun_data)===y));$('pengajuanRows').innerHTML=pengajuanRows(filtered,kids);};
+ const apply=()=>{const st=$('filterPengajuanStatus').value,y=$('filterPengajuanYear').value;const filtered=rows.filter(x=>(!st||x.status_pengajuan===st)&&(!y||String(x.tahun_data)===y));$('pengajuanRows').innerHTML=pengajuanRows(filtered,kids,duplicateMap);};
  $('filterPengajuanStatus').onchange=apply;$('filterPengajuanYear').onchange=apply;
  $('pengajuanRows').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.approve||b.dataset.reject;if(!id)return;const req=rows.find(x=>String(x.id)===String(id));if(!req)return;
   if(b.dataset.reject){if(!confirm('Tolak pengajuan data warga ini?'))return;const r=await db.from('paguyuban_pengajuan_warga').update({status_pengajuan:'Ditolak'}).eq('id',id);if(r.error)return fail(r.error);toast('Pengajuan ditolak.');return renderPengajuanWarga();}
+  const dupNames=duplicateMap[id]||[];if(dupNames.length&&!confirm(`PERINGATAN NAMA GANDA\nNama berikut sudah ditemukan pada data warga/anak atau pengajuan lain: ${dupNames.join(', ')}.\nPastikan ini bukan orang yang sama sebelum melanjutkan. Tetap periksa dan setujui?`))return;
   if(!confirm(`Setujui dan masukkan data ini ke Data Warga tahun ${req.tahun_data}?`))return;
   try{const children=kids.filter(k=>String(k.pengajuan_id)===String(id));const payload={nama_warga:req.nama_suami||req.nama_istri,nama_ayah:req.nama_suami||null,status_suami:req.status_suami||null,nama_ibu:req.nama_istri||null,status_istri:req.status_istri||null,jumlah_anggota_keluarga:(req.nama_suami?1:0)+(req.nama_istri?1:0)+children.length,alamat:req.alamat_suami||req.alamat_istri||null,nomor_rumah:null,keterangan:req.catatan||'Disetujui dari pengajuan publik.',tahun_data:req.tahun_data,nama_suami:req.nama_suami, tempat_lahir_suami:req.tempat_lahir_suami,tanggal_lahir_suami:req.tanggal_lahir_suami,usia_suami:calculateAge(req.tanggal_lahir_suami),status_suami:req.status_suami,golongan_darah_suami:req.golongan_darah_suami,agama_suami:req.agama_suami,alamat_suami:req.alamat_suami,nama_istri:req.nama_istri,tempat_lahir_istri:req.tempat_lahir_istri,tanggal_lahir_istri:req.tanggal_lahir_istri,usia_istri:calculateAge(req.tanggal_lahir_istri),status_istri:req.status_istri,golongan_darah_istri:req.golongan_darah_istri,agama_istri:req.agama_istri,alamat_istri:req.alamat_istri};
    const ins=await db.from('paguyuban_warga').insert(payload).select('id').single();if(ins.error)throw ins.error;
@@ -297,7 +330,7 @@ async function renderPengajuanWarga(){
   }catch(err){fail(err,'Gagal menyetujui pengajuan. Pastikan SQL tambahan sudah dijalankan.');}
  });
 }
-function pengajuanRows(rows,kids){return rows.length?rows.map(x=>`<tr><td>${esc(x.tahun_data)}</td><td>${esc(x.nama_suami||'—')}</td><td>${esc(x.nama_istri||'—')}</td><td>${kids.filter(k=>String(k.pengajuan_id)===String(x.id)).length}</td><td>${esc(x.created_at?new Date(x.created_at).toLocaleDateString('id-ID'):'—')}</td><td><span class="chip">${esc(x.status_pengajuan||'Menunggu')}</span></td><td>${x.status_pengajuan==='Menunggu'?`<button class="btn small" data-approve="${esc(x.id)}">Setujui</button> <button class="btn small danger" data-reject="${esc(x.id)}">Tolak</button>`:'—'}</td></tr>`).join(''):'<tr><td colspan="7" class="empty">Belum ada pengajuan data warga.</td></tr>'}
+function pengajuanRows(rows,kids,duplicateMap={}){return rows.length?rows.map(x=>{const dup=duplicateMap[x.id]||[];return `<tr><td>${esc(x.tahun_data)}</td><td>${esc(x.nama_suami||'—')}</td><td>${esc(x.nama_istri||'—')}</td><td>${kids.filter(k=>String(k.pengajuan_id)===String(x.id)).length}</td><td>${esc(x.created_at?new Date(x.created_at).toLocaleDateString('id-ID'):'—')}</td><td><span class="chip">${esc(x.status_pengajuan||'Menunggu')}</span>${dup.length?`<div style="color:#a34b13;font-size:11px;font-weight:700;margin-top:5px">⚠️ Nama terdeteksi: ${esc(dup.join(', '))}</div>`:''}</td><td>${x.status_pengajuan==='Menunggu'?`<button class="btn small" data-approve="${esc(x.id)}">Setujui</button> <button class="btn small danger" data-reject="${esc(x.id)}">Tolak</button>`:'—'}</td></tr>`}).join(''):'<tr><td colspan="7" class="empty">Belum ada pengajuan data warga.</td></tr>'}
 async function renderLaporan(){
  const r=await loadReport();
  $('mainContent').innerHTML=head('Laporan Bulanan','Pilih periode untuk membuat atau membuka laporan',periodControls())+
